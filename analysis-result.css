@@ -73,6 +73,9 @@ body.analysis-result-mode > .app-shell { display: none; }
 .ar-record-scope { flex:1; min-width:0; padding:7px 5px; border:0; border-radius:4px; color:#7d8998; background:transparent; font-size:12px!important; white-space:nowrap; }
 .ar-record-scope.active { color:#1989fa; background:white; box-shadow:0 1px 4px #22384d14; }
 .ar-record-scope b { margin-left:4px; font-size:11px; font-weight:500; }
+.ar-record-own-scope { display:flex; align-items:center; gap:6px; margin-top:11px; padding:8px 10px; border-radius:4px; background:#f2f7ff; color:#3175c4; font-size:12px; }
+.ar-record-own-scope .ar-icon { flex:none; width:14px; height:14px; }
+.ar-record-scopes[hidden],.ar-record-own-scope[hidden] { display:none; }
 .ar-list-count { color:#9ba3ae; }
 .ar-panel-list { overflow:auto; min-height:0; padding:9px 17px 14px; scrollbar-width:thin; scrollbar-color:#d5dbe3 transparent; }
 .ar-category { margin-top:6px; }
@@ -97,10 +100,11 @@ body.analysis-result-mode > .app-shell { display: none; }
 .ar-record-actions .ar-icon { width:13px; height:13px; }
 .ar-record-meta { margin-top:7px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px 8px; color:#919ba7; font-size:11px; }
 .ar-submitter-person { display:flex; align-items:center; flex-wrap:wrap; gap:5px; min-width:0; }
-.ar-submitter-role { flex:none; padding:1px 5px; border-radius:3px; font-size:10px; line-height:16px; background:#f0f2f5; color:#7a8696; }
+.ar-submitter-role { flex:none; padding:1px 6px; border-radius:3px; font-size:11px; line-height:16px; background:#f0f2f5; color:#7a8696; }
 .ar-submitter-role.owner,.ar-submitter-role.admin { background:#e8f1ff; color:#1769d2; }
 .ar-submitter-role.member { background:#e6f6ee; color:#1d7c56; }
-.ar-submitter-role.visitor { background:#f0f2f5; color:#6c7684; }
+.ar-submitter-role.visitor { background:#fff1d9; color:#9a5a08; }
+.ar-submitter-role.support { background:#f3eaff; color:#7645b4; }
 .ar-record-meta .ar-icon { width:12px; height:12px; }
 .ar-record-author { color:#778493; }
 .ar-meta-dot { color:#c2c9d2; }
