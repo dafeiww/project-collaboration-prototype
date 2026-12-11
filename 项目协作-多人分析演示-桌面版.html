@@ -482,8 +482,8 @@
 .support-project-toolbar-actions .search-wrap:focus-within{border-color:#1989fa}
 .support-project-toolbar .support-refresh{border-radius:5px;color:#303133}
 .support-refresh .icon{color:#1989fa}
-.support-project-table table{min-width:1154px;border-collapse:separate;border-spacing:0;table-layout:fixed}
-.support-col-auth{width:104px}.support-col-ticket{width:12%}.support-col-contract{width:11.4%}.support-col-code{width:14.1%}.support-col-category{width:13.6%}.support-col-user{width:8.2%}.support-col-action{width:12.8%}
+.support-project-table table{min-width:1170px;border-collapse:separate;border-spacing:0;table-layout:fixed}
+.support-col-auth{width:120px}.support-col-ticket{width:12%}.support-col-contract{width:11.4%}.support-col-code{width:14.1%}.support-col-category{width:13.6%}.support-col-user{width:8.2%}.support-col-action{width:12.8%}
 .support-project-table th,.support-project-table td{padding:13px 12px;overflow-wrap:anywhere;font-size:13px;line-height:1.5}
 .support-project-table th{height:49px;background:#f7f7f8;color:#25272b;font-weight:650}
 .support-project-table thead th:first-child{border-top-left-radius:7px}
@@ -500,12 +500,22 @@
 .support-reference-link{color:#1677f2;padding:0;background:transparent;text-align:left;font-variant-numeric:tabular-nums}
 button.support-reference-link:hover{text-decoration:underline}
 .support-project-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.support-auth-heading{position:relative;display:inline-flex;align-items:center;gap:5px}
+.support-auth-heading{display:flex;align-items:center;gap:4px}
+.support-auth-info{position:relative;display:inline-flex;align-items:center;flex:none}
+.support-auth-filter-control{margin-left:auto}
+.project-search-toggle.support-auth-filter{width:23px;height:28px;color:#8b98a7}
+.project-search-toggle.support-auth-filter.is-active,.project-search-toggle.support-auth-filter.is-open,.project-search-toggle.support-auth-filter:hover{background:#ecf5ff;color:#1989fa}
+.support-auth-filter-panel{flex-direction:column;align-items:stretch;gap:2px;width:138px;padding:4px}
+.support-auth-filter-panel:not([hidden]){display:flex}
+.support-auth-filter-option{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:4px;background:#fff;color:#303133;font-size:12px;text-align:left;white-space:nowrap}
+.support-auth-filter-option:hover,.support-auth-filter-option:focus-visible{background:#f4f7fb}
+.support-auth-filter-option.is-selected{background:#ecf5ff;color:#1677f2;font-weight:600}
+.support-auth-filter-option .icon{width:14px;height:14px}
 .support-auth-help{display:inline-grid;width:16px;height:16px;place-items:center;padding:0;border:1px solid #8b98a7;border-radius:50%;background:transparent;color:#4c5b6b;font-size:11px;font-weight:650;line-height:1;flex:none}
 .support-auth-help:hover,.support-auth-help:focus-visible,.support-auth-help[aria-expanded=true]{border-color:#175cd3;color:#175cd3}
 .support-auth-tooltip{position:absolute;z-index:5;top:calc(100% + 8px);left:0;display:grid;gap:8px;width:min(284px,calc(100vw - 32px));padding:11px 12px;border:1px solid #dce2e9;border-radius:6px;background:#fff;color:#354151;box-shadow:0 4px 14px #23334426;font-size:12px;font-weight:400;line-height:1.65;white-space:normal;visibility:hidden;opacity:0;pointer-events:none}
 .support-auth-tooltip strong{font-weight:650;color:#24282e}
-.support-auth-heading:hover .support-auth-tooltip,.support-auth-help:focus-visible+.support-auth-tooltip,.support-auth-help[aria-expanded=true]+.support-auth-tooltip{visibility:visible;opacity:1;pointer-events:auto}
+.support-auth-info:hover .support-auth-tooltip,.support-auth-help:focus-visible+.support-auth-tooltip,.support-auth-help[aria-expanded=true]+.support-auth-tooltip{visibility:visible;opacity:1;pointer-events:auto}
 .technical-auth-badge{display:inline-block;vertical-align:middle;padding:1px 5px;border-radius:3px;background:#eaf6ee;color:#17623d;font-size:12px;font-weight:500;line-height:1.5;white-space:nowrap}
 .technical-auth-badge.is-revoked{background:#fff2df;color:#934608}
 .support-project-actions{display:flex;align-items:center;gap:6px;white-space:nowrap}
@@ -1133,6 +1143,7 @@ icons.download = '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>';
 icons.trash = '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>';
 icons.check = '<path d="m5 12 4 4L19 6"/>';
 icons.refresh = '<path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/>';
+icons.filter = '<path d="M4 5h16l-6 7v5l-4 2v-7L4 5Z"/>';
 function icon(name, cls = 'icon') { return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`; }
 document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon, 'icon'); });
 
@@ -1469,7 +1480,8 @@ if(previewAccounts().some(u=>u.id===previewParams.get('user')&&u.id!=='owner-1')
 let detailOrigin = { page: 'spaces', listTab: 'mine' };
 let filePath=[],selectedFileIds=[];
 let openProjectSearch=null;
-let supportListPage=1,supportPageSize=10;
+let supportListPage=1,supportPageSize=10,supportAuthFilter='all';
+const supportAuthFilterOptions={all:'全部',authorized:'已授权',revoked:'已取消授权'};
 const main = document.getElementById('main'), modalRoot = document.getElementById('modalRoot'), confirmRoot = document.getElementById('confirmRoot');
 function saveAll() { try { localStorage.setItem(storageKey, JSON.stringify({ projects:projects.filter(p=>p!==supportRevocationDemo), groups, collabRecords, directory, managerMemberIds, platformAccounts, demoMemberInstances, deletedGroupIds, managerInvitationsSeeded, managerOwnedGroupsSeeded, groupProjectExamplesSeeded,groupInvitationExamplesSeeded,groupMemberExamplesSeeded,managerProjectOwnershipSeeded,memberPickerExamplesSeeded })); } catch { notify('浏览器未允许保存，当前操作将在本次浏览期间生效'); } }
 function project() { return projects.find(p => p.id === activeProjectId) || projects[0]; }
@@ -1666,7 +1678,7 @@ function normalizeManagerProjectExamples() {
   }
   managerProjectOwnershipSeeded=true;
 }
-function chooseRoleLanding() { page=isProjectSupportViewer()?'support-projects':'spaces';if(page==='support-projects')projectMenuOpen=true;spaceTab='joined';supportListPage=1; }
+function chooseRoleLanding() { page=isProjectSupportViewer()?'support-projects':'spaces';if(page==='support-projects')projectMenuOpen=true;spaceTab='joined';supportListPage=1;supportAuthFilter='all'; }
 
 function switchPreviewRole(next,userId=null) {
   if(!Object.hasOwn(previewRoleNames,next))return;
@@ -1716,7 +1728,7 @@ function navigate(next, options = {}) {
   if(next==='support-projects'&&!support)next='spaces';
   if(!['team','groups','spaces','support-projects','detail','analysis-result'].includes(next))next=support?'support-projects':'spaces';
   if(next==='spaces'&&!options.preserveSpaceTab)spaceTab='joined';
-  if(next==='support-projects')supportListPage=1;
+  if(next==='support-projects'){supportListPage=1;supportAuthFilter='all';}
   if(support&&next==='spaces')supportListMenuOpen=true;else projectMenuOpen=true;
   page=next;search='';resetProjectSearch();render();window.scrollTo({top:0,behavior:'instant'});
 }
@@ -1775,12 +1787,13 @@ function technicalSupportStatusTag(active) {
   return `<span class="technical-auth-badge${active?'':' is-revoked'}">${active?'已授权':'已取消授权'}</span>`;
 }
 function supportAuthorizationHeading() {
-  return `<span class="support-auth-heading"><span>授权状态</span><button type="button" class="support-auth-help" data-support-auth-help aria-label="查看授权状态说明" aria-expanded="false" aria-controls="supportAuthHelp" aria-describedby="supportAuthHelp">?</button><span class="support-auth-tooltip" id="supportAuthHelp" role="tooltip"><span><strong>已授权：</strong>技术支持参与客户项目协作，数据归入客户账户。</span><span><strong>取消授权：</strong>技术支持可正常查看和分析，数据归入技术支持账户。</span></span></span>`;
+  const filterId='supportAuthFilter',open=openProjectSearch===filterId,active=supportAuthFilter!=='all';
+  return `<div class="support-auth-heading"><span>授权状态</span><span class="support-auth-info"><button type="button" class="support-auth-help" data-support-auth-help aria-label="查看授权状态说明" aria-expanded="false" aria-controls="supportAuthHelp" aria-describedby="supportAuthHelp">?</button><span class="support-auth-tooltip" id="supportAuthHelp" role="tooltip"><span><strong>已授权：</strong>技术支持参与客户项目协作，数据归入客户账户。</span><span><strong>取消授权：</strong>技术支持可正常查看和分析，数据归入技术支持账户。</span></span></span><div class="project-search-control support-auth-filter-control"><button type="button" class="project-search-toggle support-auth-filter ${active?'is-active':''} ${open?'is-open':''}" data-project-search="${filterId}" aria-label="筛选授权状态：${supportAuthFilterOptions[supportAuthFilter]}" aria-expanded="${open}" aria-controls="${filterId}Panel" title="筛选授权状态：${supportAuthFilterOptions[supportAuthFilter]}">${icon('filter')}</button><div class="project-column-search-panel support-auth-filter-panel" id="${filterId}Panel" role="group" aria-label="授权状态筛选" ${open?'':'hidden'}>${Object.entries(supportAuthFilterOptions).map(([value,label])=>`<button type="button" class="support-auth-filter-option${value===supportAuthFilter?' is-selected':''}" data-support-auth-filter="${value}" aria-pressed="${value===supportAuthFilter}" ${value===supportAuthFilter?`id="${filterId}"`:''}><span>${label}</span>${value===supportAuthFilter?icon('check'):''}</button>`).join('')}</div></div></div>`;
 }
 function renderSupportProjects() {
   const uid=currentUserId(),all=supportProjects();
   const q=accountValue(search),ticket=accountValue(projectTicketSearch),code=accountValue(projectCodeSearch);
-  const matched=all.filter(p=>accountValue(p.ticket).includes(ticket)&&accountValue(p.code).includes(code)&&
+  const matched=all.filter(p=>(supportAuthFilter==='all'||(hasSupportAssignment(p,uid)?'authorized':'revoked')===supportAuthFilter)&&accountValue(p.ticket).includes(ticket)&&accountValue(p.code).includes(code)&&
     [p.ticket,p.contract,p.code,p.name,p.category,supportProjectOwner(p).account].some(value=>accountValue(value).includes(q)));
   const pageCount=Math.max(1,Math.ceil(matched.length/supportPageSize));
   supportListPage=Math.max(1,Math.min(pageCount,supportListPage));
@@ -1803,13 +1816,13 @@ function renderSupportProjects() {
     <div class="support-project-toolbar"><div class="support-project-toolbar-title"><h2>支持项目 <span class="support-project-count">${all.length}</span></h2></div><div class="support-project-toolbar-actions">${searchField('supportProjectSearch','搜索项目名称、编号或平台用户')}<button type="button" class="btn support-refresh" data-refresh-support-projects>${icon('refresh')}刷新</button></div></div>
     <div class="table-shell support-project-table"><div class="table-scroll"><table><colgroup><col class="support-col-ticket"><col class="support-col-contract"><col class="support-col-code"><col class="support-col-auth"><col class="support-col-name"><col class="support-col-category"><col class="support-col-user"><col class="support-col-action"></colgroup><thead><tr>
       <th><div class="project-column-heading">开题单号${projectColumnSearch('projectTicketSearch','开题单号',projectTicketSearch)}</div></th><th>合同编号</th><th><div class="project-column-heading">项目编号${projectColumnSearch('projectCodeSearch','项目编号',projectCodeSearch)}</div></th><th scope="col" class="support-auth-cell">${supportAuthorizationHeading()}</th><th scope="col" class="support-name-cell">项目名称</th><th>产品类型</th><th>平台用户</th><th class="support-fixed-actions">操作</th>
-    </tr></thead><tbody>${list.map(row).join('')||`<tr><td colspan="8" class="empty-cell">${emptyState(all.length?'未找到匹配的项目':'暂无支持项目',all.length?'试试其他项目名称或编号。':'当前账号还没有负责的项目。')}</td></tr>`}</tbody></table></div></div>
+    </tr></thead><tbody>${list.map(row).join('')||`<tr><td colspan="8" class="empty-cell">${emptyState(all.length?'未找到匹配的项目':'暂无支持项目',all.length?(supportAuthFilter==='all'?'试试其他项目名称或编号。':'试试其他授权状态或搜索条件。'):'当前账号还没有负责的项目。')}</td></tr>`}</tbody></table></div></div>
     <div class="support-pagination"><span>共有 ${matched.length} 条，每页 ${supportPageSize} 条</span><button type="button" class="support-page-button support-page-arrow" data-support-list-page="${supportListPage-1}" ${supportListPage<=1?'disabled':''} aria-label="上一页">‹</button>${pageButtons}<button type="button" class="support-page-button support-page-arrow" data-support-list-page="${supportListPage+1}" ${supportListPage>=pageCount?'disabled':''} aria-label="下一页">›</button><label class="support-page-size"><select id="supportPageSize" aria-label="每页显示条数">${[10,20,50].map(n=>`<option value="${n}" ${n===supportPageSize?'selected':''}>${n} 条/页</option>`).join('')}</select></label></div>
   </section></div>`;
 }
 function openSupportProject(id,directAnalysis=false) {
   if(!isProjectSupportViewer()||!supportProjects().some(p=>p.id===id))return notify('该项目不在当前账号的项目列表中');
-  const supportListState={search,projectTicketSearch,projectCodeSearch,page:supportListPage};
+  const supportListState={search,projectTicketSearch,projectCodeSearch,authFilter:supportAuthFilter,page:supportListPage};
   closeModal();activeProjectId=id;tab='data';filePath=[];selectedFileIds=[];
   detailOrigin={page:'support-projects',listTab:'received',supportListState,analysisDirect:directAnalysis};
   if(directAnalysis)return showResultPreview();
@@ -1894,7 +1907,7 @@ function backToProjectOrigin() {
   const origin=detailOrigin;
   if(origin.page==='support-projects'&&isProjectSupportViewer()){
     const state=origin.supportListState||{};page='support-projects';projectMenuOpen=true;
-    search=state.search||'';projectTicketSearch=state.projectTicketSearch||'';projectCodeSearch=state.projectCodeSearch||'';supportListPage=state.page||1;openProjectSearch=null;
+    search=state.search||'';projectTicketSearch=state.projectTicketSearch||'';projectCodeSearch=state.projectCodeSearch||'';supportListPage=state.page||1;supportAuthFilter=Object.hasOwn(supportAuthFilterOptions,state.authFilter)?state.authFilter:'all';openProjectSearch=null;
     render();window.scrollTo({top:0,behavior:'instant'});return;
   }
   if(origin.spaceTab)spaceTab=origin.spaceTab;
@@ -2759,6 +2772,7 @@ function confirmCollab() {
 
 main.addEventListener('click', e => {
   const a=e.target.closest('button'); if(!a||a.disabled) return;
+  if(a.dataset.supportAuthFilter&&Object.hasOwn(supportAuthFilterOptions,a.dataset.supportAuthFilter)){supportAuthFilter=a.dataset.supportAuthFilter;supportListPage=1;openProjectSearch=null;render();main.querySelector('[data-project-search="supportAuthFilter"]')?.focus({preventScroll:true});return;}
   if(a.hasAttribute('data-support-auth-help')){a.setAttribute('aria-expanded',String(a.getAttribute('aria-expanded')!=='true'));return;}
   if(a.dataset.supportProjectAnalysis)return openSupportProject(a.dataset.supportProjectAnalysis,true);
   if(a.dataset.supportProjectDetail)return openSupportProject(a.dataset.supportProjectDetail);
@@ -2950,12 +2964,12 @@ modalRoot.addEventListener('change',e=>{
   if(e.target.dataset.collabMember){const id=e.target.dataset.collabMember,pid=e.target.dataset.collabTarget;changeCollabMember(pid,id,e.target.checked);showCollabModal();modalRoot.querySelector(`[data-collab-project-members="${pid}"] [data-collab-member="${id}"]`)?.focus({preventScroll:true});return;}
   if(e.target.dataset.groupRole){const m=modal.members.find(x=>x.id===e.target.dataset.groupRole);if(m&&!isSupportPerson(m))m.role=e.target.value;}
 });
-document.addEventListener('click',e=>{if(!e.target.closest('.support-auth-heading'))main.querySelector('[data-support-auth-help][aria-expanded="true"]')?.setAttribute('aria-expanded','false');if(modal?.lookupOpen&&!e.target.closest('.member-lookup-control,.member-lookup-options')){modal.lookupOpen=false;drawMemberLookupOptions();}if(openProjectSearch&&!e.target.closest('.project-search-control'))closeProjectSearch();});
+document.addEventListener('click',e=>{if(!e.target.closest('.support-auth-info'))main.querySelector('[data-support-auth-help][aria-expanded="true"]')?.setAttribute('aria-expanded','false');if(modal?.lookupOpen&&!e.target.closest('.member-lookup-control,.member-lookup-options')){modal.lookupOpen=false;drawMemberLookupOptions();}if(openProjectSearch&&!e.target.closest('.project-search-control'))closeProjectSearch();});
 window.addEventListener('resize',positionProjectSearch);
 document.addEventListener('scroll',positionProjectSearch,true);
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape')main.querySelector('[data-support-auth-help][aria-expanded="true"]')?.setAttribute('aria-expanded','false');
-  if(openProjectSearch&&['Escape','Enter'].includes(e.key)&&modalRoot.hidden){const id=openProjectSearch;closeProjectSearch();main.querySelector(`[data-project-search="${id}"]`)?.focus({preventScroll:true});if(e.key==='Escape')return;}
+  if(openProjectSearch&&(e.key==='Escape'||(e.key==='Enter'&&openProjectSearch!=='supportAuthFilter'))&&modalRoot.hidden){const id=openProjectSearch;closeProjectSearch();main.querySelector(`[data-project-search="${id}"]`)?.focus({preventScroll:true});if(e.key==='Escape')return;}
   if(e.key==='Escape'&&!modalRoot.hidden){if(!confirmRoot.hidden){closeConfirmation();document.getElementById('account')?.focus();}else dismissModal();}
   if(e.key==='Tab'&&!modalRoot.hidden){const els=[...modalRoot.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]')].filter(el=>el.offsetParent!==null);const first=els[0],last=els.at(-1);if(!first)return;if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
   if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)&&e.target.getAttribute('role')==='tab'){

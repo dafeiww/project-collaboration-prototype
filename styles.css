@@ -492,8 +492,8 @@
 .support-project-toolbar-actions .search-wrap:focus-within{border-color:#1989fa}
 .support-project-toolbar .support-refresh{border-radius:5px;color:#303133}
 .support-refresh .icon{color:#1989fa}
-.support-project-table table{min-width:1154px;border-collapse:separate;border-spacing:0;table-layout:fixed}
-.support-col-auth{width:104px}.support-col-ticket{width:12%}.support-col-contract{width:11.4%}.support-col-code{width:14.1%}.support-col-category{width:13.6%}.support-col-user{width:8.2%}.support-col-action{width:12.8%}
+.support-project-table table{min-width:1170px;border-collapse:separate;border-spacing:0;table-layout:fixed}
+.support-col-auth{width:120px}.support-col-ticket{width:12%}.support-col-contract{width:11.4%}.support-col-code{width:14.1%}.support-col-category{width:13.6%}.support-col-user{width:8.2%}.support-col-action{width:12.8%}
 .support-project-table th,.support-project-table td{padding:13px 12px;overflow-wrap:anywhere;font-size:13px;line-height:1.5}
 .support-project-table th{height:49px;background:#f7f7f8;color:#25272b;font-weight:650}
 .support-project-table thead th:first-child{border-top-left-radius:7px}
@@ -510,12 +510,22 @@
 .support-reference-link{color:#1677f2;padding:0;background:transparent;text-align:left;font-variant-numeric:tabular-nums}
 button.support-reference-link:hover{text-decoration:underline}
 .support-project-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.support-auth-heading{position:relative;display:inline-flex;align-items:center;gap:5px}
+.support-auth-heading{display:flex;align-items:center;gap:4px}
+.support-auth-info{position:relative;display:inline-flex;align-items:center;flex:none}
+.support-auth-filter-control{margin-left:auto}
+.project-search-toggle.support-auth-filter{width:23px;height:28px;color:#8b98a7}
+.project-search-toggle.support-auth-filter.is-active,.project-search-toggle.support-auth-filter.is-open,.project-search-toggle.support-auth-filter:hover{background:#ecf5ff;color:#1989fa}
+.support-auth-filter-panel{flex-direction:column;align-items:stretch;gap:2px;width:138px;padding:4px}
+.support-auth-filter-panel:not([hidden]){display:flex}
+.support-auth-filter-option{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:4px;background:#fff;color:#303133;font-size:12px;text-align:left;white-space:nowrap}
+.support-auth-filter-option:hover,.support-auth-filter-option:focus-visible{background:#f4f7fb}
+.support-auth-filter-option.is-selected{background:#ecf5ff;color:#1677f2;font-weight:600}
+.support-auth-filter-option .icon{width:14px;height:14px}
 .support-auth-help{display:inline-grid;width:16px;height:16px;place-items:center;padding:0;border:1px solid #8b98a7;border-radius:50%;background:transparent;color:#4c5b6b;font-size:11px;font-weight:650;line-height:1;flex:none}
 .support-auth-help:hover,.support-auth-help:focus-visible,.support-auth-help[aria-expanded=true]{border-color:#175cd3;color:#175cd3}
 .support-auth-tooltip{position:absolute;z-index:5;top:calc(100% + 8px);left:0;display:grid;gap:8px;width:min(284px,calc(100vw - 32px));padding:11px 12px;border:1px solid #dce2e9;border-radius:6px;background:#fff;color:#354151;box-shadow:0 4px 14px #23334426;font-size:12px;font-weight:400;line-height:1.65;white-space:normal;visibility:hidden;opacity:0;pointer-events:none}
 .support-auth-tooltip strong{font-weight:650;color:#24282e}
-.support-auth-heading:hover .support-auth-tooltip,.support-auth-help:focus-visible+.support-auth-tooltip,.support-auth-help[aria-expanded=true]+.support-auth-tooltip{visibility:visible;opacity:1;pointer-events:auto}
+.support-auth-info:hover .support-auth-tooltip,.support-auth-help:focus-visible+.support-auth-tooltip,.support-auth-help[aria-expanded=true]+.support-auth-tooltip{visibility:visible;opacity:1;pointer-events:auto}
 .technical-auth-badge{display:inline-block;vertical-align:middle;padding:1px 5px;border-radius:3px;background:#eaf6ee;color:#17623d;font-size:12px;font-weight:500;line-height:1.5;white-space:nowrap}
 .technical-auth-badge.is-revoked{background:#fff2df;color:#934608}
 .support-project-actions{display:flex;align-items:center;gap:6px;white-space:nowrap}
