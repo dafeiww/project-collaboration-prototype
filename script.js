@@ -20,7 +20,6 @@ icons.share = '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circ
 icons.download = '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>';
 icons.trash = '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>';
 icons.check = '<path d="m5 12 4 4L19 6"/>';
-icons.cross = '<path d="m6 6 12 12M18 6 6 18"/>';
 icons.refresh = '<path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/>';
 function icon(name, cls = 'icon') { return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`; }
 document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon, 'icon'); });
@@ -348,7 +347,7 @@ const supportRevocationDemo={id:'demo-support-revoked',ticket:'DEMO-TICKET',cont
 projects.push(supportRevocationDemo);
 for(const g of groups)g.name=g.name.replaceAll('空'+'间','课题组');
 for(const r of collabRecords)if(r.groupName)r.groupName=r.groupName.replaceAll('空'+'间','课题组');
-let projectMenuOpen=true;
+let projectMenuOpen=true,supportListMenuOpen=true;
 let supportUserId=projectSupportPeople.some(u=>u.id===previewParams.get('supportUser'))?previewParams.get('supportUser'):'support-1';
 let collaborationGroupPresetId=null, collabDraftProjectIds=[],spaceTab='joined',groupProjectId=null,aliasEditId=null;
 let page = 'spaces', activeProjectId = 'analysis', tab = 'data', listTab = 'mine', identity = 'owner', search = '', projectTicketSearch = '', projectCodeSearch = '', selectedProjectIds = [], modal = null, toastTimer, confirmationTimer, returnFocus = null;
@@ -466,6 +465,7 @@ function confirmExitProject() {
 function canManageProject(p) { return !!p&&['owner','admin'].includes(projectAccessRole(p)); }
 
 function isProjectSupportViewer() { return isSupportPerson(person(currentUserId())); }
+function isTechnicalSupportViewer() { return person(currentUserId()).supportType==='technical'; }
 function canManageProjectMembers(p) { return canManageProject(p)&&!isProjectSupportViewer(); }
 // 项目分享同样只由项目拥有者操作：支持人员可以查看项目，不能指定或取消共享用户。
 function canManageProjectShare(p) { return canManageProject(p)&&!isProjectSupportViewer(); }
@@ -494,7 +494,7 @@ function visibleProjects() { if(isProjectSupportViewer())return supportProjects(
 function canManage() { return !isProjectSupportViewer()&&(page==='detail'?canManageProject(project()):true); }
 
 function canManageGroups() { return isProjectManagementView()||identity==='member'; }
-function canCreateGroups() { return !isProjectSupportViewer(); }
+function canCreateGroups() { return !isProjectSupportViewer()||isTechnicalSupportViewer(); }
 
 function seedGroupInvitationExamples() {
   if(groupInvitationExamplesSeeded)return;
@@ -554,7 +554,7 @@ function normalizeManagerProjectExamples() {
   }
   managerProjectOwnershipSeeded=true;
 }
-function chooseRoleLanding() { page=isProjectSupportViewer()?'support-projects':'spaces';spaceTab='joined';supportListPage=1; }
+function chooseRoleLanding() { page=isProjectSupportViewer()?'support-projects':'spaces';if(page==='support-projects')projectMenuOpen=true;spaceTab='joined';supportListPage=1; }
 
 function switchPreviewRole(next,userId=null) {
   if(!Object.hasOwn(previewRoleNames,next))return;
@@ -569,14 +569,16 @@ function switchPreviewRole(next,userId=null) {
 function renderRolePreview() {
   const viewer=person(currentUserId()),support=identity==='support';
   document.querySelector('.sidebar').classList.toggle('technical-support-navigation',support);
+  document.getElementById('supportListNavGroup').hidden=!support;
+  document.getElementById('supportListSubnav').innerHTML=support?'<button class="nav-item nav-sub-item" data-nav="spaces"><span class="nav-sub-dot"></span>受邀课题组</button>':'';
   document.getElementById('projectMenuLabel').textContent=support?'项目管理':'课题组管理';
   const subnav=document.getElementById('projectSubnav');
-  subnav.innerHTML=support?`<button class="nav-item nav-sub-item" data-nav="support-projects"><span class="nav-sub-dot"></span>${supportPageTitle}</button><button class="nav-item nav-sub-item" data-nav="spaces"><span class="nav-sub-dot"></span>受邀课题组</button>`:'<button class="nav-item nav-sub-item" data-nav="spaces"><span class="nav-sub-dot"></span>课题组管理</button><button class="nav-item nav-sub-item" data-nav="team"><span class="nav-sub-dot"></span>成员管理</button>';
+  subnav.innerHTML=support?`<button class="nav-item nav-sub-item" data-nav="support-projects"><span class="nav-sub-dot"></span>${supportPageTitle}</button>`:'<button class="nav-item nav-sub-item" data-nav="spaces"><span class="nav-sub-dot"></span>课题组管理</button><button class="nav-item nav-sub-item" data-nav="team"><span class="nav-sub-dot"></span>成员管理</button>';
   subnav.setAttribute('aria-label',support?'项目管理导航':'课题组与成员管理');
   document.querySelector('[data-project-menu] .nav-icon').innerHTML=icon(support?'folder':'people');
   document.getElementById('navProjectCount').hidden=support;
   document.querySelectorAll('[data-preview-role]').forEach(button=>{const active=button.dataset.previewRole===identity;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
-  document.getElementById('rolePreviewCaption').textContent=support?'查看本人项目授权状态':identity==='member'?'可创建课题组、添加成员，并查看受邀课题组':'可管理拥有或受邀管理的项目';
+  document.getElementById('rolePreviewCaption').textContent=support?'查看本人项目和课题组':identity==='member'?'可创建课题组、添加成员，并查看受邀课题组':'可管理拥有或受邀管理的项目';
   document.getElementById('currentRoleLabel').textContent=`${support?supportTypes[viewer.supportType]:previewRoleNames[identity]} · ${viewer.name}`;
   document.getElementById('recipientAccountControl').hidden=identity!=='member';
   const select=document.getElementById('recipientSelect');
@@ -603,7 +605,8 @@ function navigate(next, options = {}) {
   if(!['team','groups','spaces','support-projects','detail','analysis-result'].includes(next))next=support?'support-projects':'spaces';
   if(next==='spaces'&&!options.preserveSpaceTab)spaceTab='joined';
   if(next==='support-projects')supportListPage=1;
-  projectMenuOpen=true;page=next;search='';resetProjectSearch();render();window.scrollTo({top:0,behavior:'instant'});
+  if(support&&next==='spaces')supportListMenuOpen=true;else projectMenuOpen=true;
+  page=next;search='';resetProjectSearch();render();window.scrollTo({top:0,behavior:'instant'});
 }
 
 function canManageCollaborationMembers() { return page==='detail'&&canManageProjectMembers(project()); }
@@ -656,15 +659,11 @@ function filteredProjects() {
 }
 
 function supportProjectOwner(p) { return person(p.members.find(m=>m.role==='owner')?.id||p.ownerUserId||'owner-1'); }
-function technicalSupportStatusTag(p,active) {
-  const user=person(currentUserId()),revocation=p.technicalSupportRevocations?.[user.id];
-  const assignment=[p.technicalSupportAssignment,p.supportAssignment].find(a=>a?.personId===user.id);
-  const timestamp=active?assignment?.addedAt:revocation?.revokedAt,operator=active?assignment?.addedBy:revocation?.revokedBy;
-  const date=timestamp?new Date(timestamp.includes(' ')?timestamp.replace(' ','T')+'+08:00':timestamp):null;
-  const time=date&&!isNaN(date)?date.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}):'';
-  const label=active?'已授权':'已取消授权';
-  const description=[label,`${supportTypes[user.supportType]}：${user.name}（${user.account}）`,time?`${active?'授权时间':'取消时间'}：${time}`:'',operator?`${active?'授权人':'取消人'}：${person(operator).name}`:''].filter(Boolean).join('\n');
-  return `<span class="technical-auth-badge${active?'':' is-revoked'}" title="${safe(description)}" aria-label="${safe(description)}">${icon(active?'check':'cross')}${label}</span>`;
+function technicalSupportStatusTag(active) {
+  return `<span class="technical-auth-badge${active?'':' is-revoked'}">${active?'已授权':'已取消授权'}</span>`;
+}
+function supportAuthorizationHeading() {
+  return `<span class="support-auth-heading"><span>授权状态</span><button type="button" class="support-auth-help" data-support-auth-help aria-label="查看授权状态说明" aria-expanded="false" aria-controls="supportAuthHelp" aria-describedby="supportAuthHelp">?</button><span class="support-auth-tooltip" id="supportAuthHelp" role="tooltip"><span><strong>已授权：</strong>技术支持参与协作，数据归入客户账户。</span><span><strong>取消授权：</strong>技术支持可继续操作，后续数据归入技术支持账户。</span></span></span>`;
 }
 function renderSupportProjects() {
   const uid=currentUserId(),all=supportProjects();
@@ -680,7 +679,7 @@ function renderSupportProjects() {
     <td><div class="support-ticket"><span class="support-reference-link">${safe(p.ticket)}</span><button class="copy-ticket" type="button" data-copy-ticket="${safe(p.id)}" aria-label="复制开题单号 ${safe(p.ticket)}" title="复制开题单号">${icon('copy')}</button></div></td>
     <td><span class="support-reference-link">${safe(p.contract)}</span></td>
     <td><button type="button" class="support-reference-link" data-support-project-analysis="${safe(p.id)}" title="查看分析记录">${safe(p.code)}</button></td>
-    <td class="support-auth-cell">${technicalSupportStatusTag(p,active)}</td>
+    <td class="support-auth-cell">${technicalSupportStatusTag(active)}</td>
     <td class="support-name-cell"><span class="support-project-name" title="${safe(p.name)}">${safe(p.name)}</span></td>
     <td>${safe(p.category)}</td><td>${safe(supportProjectOwner(p).account||'—')}</td>
     <td class="support-fixed-actions"><div class="support-project-actions"><button type="button" class="support-open-button" data-support-project-detail="${safe(p.id)}" title="项目数据" aria-label="查看 ${safe(p.name)} 项目数据">${icon('folder')}<span>项目数据</span></button><span aria-hidden="true" class="support-action-divider"></span><button type="button" class="support-open-button" data-support-project-analysis="${safe(p.id)}" title="分析记录" aria-label="查看 ${safe(p.name)} 分析记录">${icon('chart')}<span>分析记录</span></button></div></td>
@@ -691,7 +690,7 @@ function renderSupportProjects() {
   <section class="support-project-surface surface">
     <div class="support-project-toolbar"><div class="support-project-toolbar-title"><h2>支持项目 <span class="support-project-count">${all.length}</span></h2></div><div class="support-project-toolbar-actions">${searchField('supportProjectSearch','搜索项目名称、编号或平台用户')}<button type="button" class="btn support-refresh" data-refresh-support-projects>${icon('refresh')}刷新</button></div></div>
     <div class="table-shell support-project-table"><div class="table-scroll"><table><colgroup><col class="support-col-ticket"><col class="support-col-contract"><col class="support-col-code"><col class="support-col-auth"><col class="support-col-name"><col class="support-col-category"><col class="support-col-user"><col class="support-col-action"></colgroup><thead><tr>
-      <th><div class="project-column-heading">开题单号${projectColumnSearch('projectTicketSearch','开题单号',projectTicketSearch)}</div></th><th>合同编号</th><th><div class="project-column-heading">项目编号${projectColumnSearch('projectCodeSearch','项目编号',projectCodeSearch)}</div></th><th scope="col" class="support-auth-cell">授权状态</th><th scope="col" class="support-name-cell">项目名称</th><th>产品类型</th><th>平台用户</th><th class="support-fixed-actions">操作</th>
+      <th><div class="project-column-heading">开题单号${projectColumnSearch('projectTicketSearch','开题单号',projectTicketSearch)}</div></th><th>合同编号</th><th><div class="project-column-heading">项目编号${projectColumnSearch('projectCodeSearch','项目编号',projectCodeSearch)}</div></th><th scope="col" class="support-auth-cell">${supportAuthorizationHeading()}</th><th scope="col" class="support-name-cell">项目名称</th><th>产品类型</th><th>平台用户</th><th class="support-fixed-actions">操作</th>
     </tr></thead><tbody>${list.map(row).join('')||`<tr><td colspan="8" class="empty-cell">${emptyState(all.length?'未找到匹配的项目':'暂无支持项目',all.length?'试试其他项目名称或编号。':'当前账号还没有负责的项目。')}</td></tr>`}</tbody></table></div></div>
     <div class="support-pagination"><span>共有 ${matched.length} 条，每页 ${supportPageSize} 条</span><button type="button" class="support-page-button support-page-arrow" data-support-list-page="${supportListPage-1}" ${supportListPage<=1?'disabled':''} aria-label="上一页">‹</button>${pageButtons}<button type="button" class="support-page-button support-page-arrow" data-support-list-page="${supportListPage+1}" ${supportListPage>=pageCount?'disabled':''} aria-label="下一页">›</button><label class="support-page-size"><select id="supportPageSize" aria-label="每页显示条数">${[10,20,50].map(n=>`<option value="${n}" ${n===supportPageSize?'selected':''}>${n} 条/页</option>`).join('')}</select></label></div>
   </section></div>`;
@@ -734,11 +733,15 @@ function groupInvitationRole(g) {
 }
 function mySpaces() {
   const me=currentUserId();
-  if(isProjectSupportViewer())return groups.filter(g=>!(g.exitedUserIds||[]).includes(me)&&groupVisibleProjects(g).length>0);
+  if(isProjectSupportViewer()){
+    const technical=isTechnicalSupportViewer();
+    return groups.filter(g=>!(g.exitedUserIds||[]).includes(me)&&(technical&&(g.ownerId===me||g.supportInvitations?.some(m=>m.id===me))||groupVisibleProjects(g).length>0));
+  }
   return groups.filter(g=>(g.ownerId||'owner-1')===me||g.members.some(m=>m.id===me));
 }
 function renderSpaces() {
-  const me=currentUserId(),all=mySpaces(),joined=all.filter(g=>g.ownerId!==me),owned=all.filter(g=>g.ownerId===me),ownTab=!isProjectSupportViewer()&&spaceTab==='owned';
+  const me=currentUserId(),all=mySpaces(),joined=all.filter(g=>g.ownerId!==me),owned=all.filter(g=>g.ownerId===me),showOwned=canCreateGroups(),ownTab=showOwned&&spaceTab==='owned';
+  const pageTitle=isProjectSupportViewer()?'受邀课题组':'课题组管理';
   const q=search.trim().toLowerCase(),list=(ownTab?owned:joined).filter(g=>{
     const text=ownTab?g.name:`${g.name} ${person(g.ownerId).account} ${person(g.ownerId).name} ${groupVisibleProjects(g).map(p=>p.name).join(' ')}`;
     return text.toLowerCase().includes(q);
@@ -750,9 +753,9 @@ function renderSpaces() {
       :`<button class="btn quiet small text-primary" data-add-group-roster="${safe(g.id)}">添加成员</button>`):'';
     return `<tr data-group-row="${safe(g.id)}"><td><span class="group-name-text">${safe(g.name)}</span></td>${ownTab?'':`<td>${safe(person(g.ownerId).account)}</td><td><span class="role-pill ${groupInvitationRole(g)}" data-group-identity="${safe(g.id)}">${groupRoleNames[groupInvitationRole(g)]}</span></td><td class="group-project-names-cell">${groupProjectNames(g,linkedProjects)}</td>`}<td class="space-member-column">${memberRoster(g,3,!ownTab)}</td><td class="date-cell">${safe((ownTab?g.createdAt:g.invitedAt)||'—')}</td><td><div class="table-actions group-actions"><button class="btn ${canAuthorizeGroupProjects(g)?'primary':'quiet'} small" data-project-authorization="${safe(g.id)}">${groupProjectActionLabel(g)}</button>${memberActions}${groupDeleteButton(g)}${canExitGroup(g)?`<button class="btn quiet small danger" data-exit-group="${safe(g.id)}">退出课题组</button>`:''}</div></td></tr>`;
   };
-  return `<div class="page" data-screen-label="课题组管理">${heading('课题组管理','先创建课题组和成员，再通过项目授权查看项目、设置参与成员及权限。',ownTab&&canCreateGroups()?'<button class="btn primary" data-create-group>创建课题组</button>':'')}
-  <div class="team-management-tabs" role="tablist"><button role="tab" data-space-tab="joined" class="${!ownTab?'active':''}" aria-selected="${!ownTab}">受邀加入<span class="tab-count">${joined.length}</span></button>${!isProjectSupportViewer()?`<button role="tab" data-space-tab="owned" class="${ownTab?'active':''}" aria-selected="${ownTab}">我创建的<span class="tab-count">${owned.length}</span></button>`:''}</div>
-  <section class="surface"><div class="surface-top"><h2 class="surface-title">${ownTab?'我创建的课题组':'受邀加入的课题组'}</h2></div><div class="toolbar">${searchField('spaceSearch',ownTab?'搜索课题组名称':'搜索课题组、创建者或项目名称')}</div><div class="table-shell space-table ${ownTab?'owned-space-table':'joined-space-table'}"><div class="table-scroll"><table><thead><tr><th>课题组</th>${ownTab?'':'<th>创建者</th><th>我的身份</th><th>项目名称</th>'}<th class="space-member-column">${ownTab?'成员名单':'课题组成员名单'}</th><th class="date-cell">${ownTab?'创建时间':'加入时间'}</th><th>操作</th></tr></thead><tbody>${list.map(row).join('')||`<tr><td colspan="${ownTab?4:7}" class="empty-cell">${emptyState('暂无课题组','创建课题组或等待邀请加入。')}</td></tr>`}</tbody></table></div></div>${tableFooter(list.length,'个课题组')}</section>${pageFoot(ownTab?'通过「授权项目」查看项目及管理成员的项目权限。':'加入课题组后，可通过「授权项目」单独授予项目权限。')}</div>`;
+  return `<div class="page" data-screen-label="${pageTitle}">${heading(pageTitle,isProjectSupportViewer()?(showOwned?'查看受邀加入和自己创建的课题组。':'查看受邀加入的课题组。'):'先创建课题组和成员，再通过项目授权查看项目、设置参与成员及权限。',ownTab&&canCreateGroups()?'<button class="btn primary" data-create-group>创建课题组</button>':'')}
+  <div class="team-management-tabs" role="tablist"><button role="tab" data-space-tab="joined" class="${!ownTab?'active':''}" aria-selected="${!ownTab}">受邀加入<span class="tab-count">${joined.length}</span></button>${showOwned?`<button role="tab" data-space-tab="owned" class="${ownTab?'active':''}" aria-selected="${ownTab}">我创建的<span class="tab-count">${owned.length}</span></button>`:''}</div>
+  <section class="surface"><div class="surface-top"><h2 class="surface-title">${ownTab?'我创建的课题组':'受邀加入的课题组'}</h2></div><div class="toolbar">${searchField('spaceSearch',ownTab?'搜索课题组名称':'搜索课题组、创建者或项目名称')}</div><div class="table-shell space-table ${ownTab?'owned-space-table':'joined-space-table'}"><div class="table-scroll"><table><thead><tr><th>课题组</th>${ownTab?'':'<th>创建者</th><th>我的身份</th><th>项目名称</th>'}<th class="space-member-column">${ownTab?'成员名单':'课题组成员名单'}</th><th class="date-cell">${ownTab?'创建时间':'加入时间'}</th><th>操作</th></tr></thead><tbody>${list.map(row).join('')||`<tr><td colspan="${ownTab?4:7}" class="empty-cell">${emptyState('暂无课题组','创建课题组或等待邀请加入。')}</td></tr>`}</tbody></table></div></div>${tableFooter(list.length,'个课题组')}</section>${pageFoot(isProjectSupportViewer()?'可通过「查看项目」查看当前账号在课题组内可访问的项目。':ownTab?'通过「授权项目」查看项目及管理成员的项目权限。':'加入课题组后，可通过「授权项目」单独授予项目权限。')}</div>`;
 }
 
 function openProjectAuthorization(id) {
@@ -811,7 +814,7 @@ function renderMemberDirectory() {
 }
 function renderDetail() {
   const p=project();
-  return `<div class="page project-detail-page" data-screen-label="项目详情"><button class="back-link" data-back-project-list>${icon('back')}返回${detailOrigin.page==='support-projects'?supportPageTitle:detailOrigin.page==='spaces'?'课题组管理':{mine:'课题组项目',received:'课题组项目',shared:'课题组项目',collab:'协作项目'}[detailOrigin.listTab]+'列表'}</button>
+  return `<div class="page project-detail-page" data-screen-label="项目详情"><button class="back-link" data-back-project-list>${icon('back')}返回${detailOrigin.page==='support-projects'?supportPageTitle:detailOrigin.page==='spaces'?(isProjectSupportViewer()?'受邀课题组':'课题组管理'):{mine:'课题组项目',received:'课题组项目',shared:'课题组项目',collab:'协作项目'}[detailOrigin.listTab]+'列表'}</button>
     <section class="reference-detail-summary"><div class="reference-detail-title"><span class="detail-project-icon">${icon(p.type==='云图汇'?'chart':'folder')}</span><div><h1>${safe(p.name)}</h1><span class="reference-detail-status">状态：${safe(p.status)}</span></div></div>
     <dl><dt>开题单号</dt><dd><span class="ticket-cell"><span class="ticket-link">${safe(p.ticket)}</span><button class="copy-ticket" data-copy-ticket="${p.id}" aria-label="复制开题单号 ${safe(p.ticket)}">${icon('copy')}</button></span></dd></dl><dl><dt>合同号</dt><dd>${safe(p.contract)}</dd></dl><dl><dt>云平台项目编号</dt><dd>${safe(p.code)}</dd></dl><div class="detail-project-actions"><button class="btn primary detail-result-button" data-show-result>查看结果</button>${projectSupportAction(p)}</div></section>
     ${renderProjectSupport(p)}
@@ -836,12 +839,14 @@ function render() {
     const p=project();
     if(!visibleProjects().some(item=>item.id===p.id)){page=support?'support-projects':'spaces';}
     else {
-      const backLabel=detailOrigin.analysisDirect?(detailOrigin.page==='support-projects'?`返回${supportPageTitle}`:detailOrigin.collabReturn?'返回项目协作':'返回课题组管理'):'返回项目详情';
+      const backLabel=detailOrigin.analysisDirect?(detailOrigin.page==='support-projects'?`返回${supportPageTitle}`:detailOrigin.collabReturn?'返回项目协作':support?'返回受邀课题组':'返回课题组管理'):'返回项目详情';
       const uid=currentUserId(),viewer=person(uid),supportView=isProjectSupportViewer(),assignedSupport=assignedProjectSupportPeople(p).filter(user=>user.supportType==='technical');
       const participants=[...authorizedProjectMembers(p).map(member=>({...person(member.id),id:member.id,projectRole:member.role})),...assignedSupport.map(user=>({...user,projectRole:'support'}))];
       const role=viewer.supportType==='technical'?'support':viewer.supportType?'aftersales':projectAccessRole(p);
       const normalAccess=detailOrigin.listTab!=='shared'&&!supportView;
-      AnalysisResult.mount({project:p,viewer:{...viewer,id:uid,projectRole:role},participants,isSupportMember:id=>projectSupportPeople.some(user=>user.id===id&&user.supportType==='technical'),onlyOwnRecords:supportView,getMemberRemark:id=>memberRemark(person(id)),canRenameRecords:normalAccess&&['owner','admin','member'].includes(role),canSubmit:normalAccess&&['owner','admin','member'].includes(role),canManageRecords:normalAccess&&canManageProject(p),onViewerChange:switchAnalysisViewer,onBack:backFromAnalysis,backLabel});
+      const technicalSupport=role==='support';
+      const recordAccount=technicalSupport?(hasSupportAssignment(p,uid)?'customer':'support'):undefined;
+      AnalysisResult.mount({project:p,viewer:{...viewer,id:uid,projectRole:role},participants,isSupportMember:id=>projectSupportPeople.some(user=>user.id===id&&user.supportType==='technical'),onlyOwnRecords:supportView,recordAccount,getMemberRemark:id=>memberRemark(person(id)),canRenameRecords:normalAccess&&['owner','admin','member'].includes(role),canSubmit:technicalSupport||(normalAccess&&['owner','admin','member'].includes(role)),canManageRecords:normalAccess&&canManageProject(p),onViewerChange:switchAnalysisViewer,onBack:backFromAnalysis,backLabel});
       return;
     }
   }
@@ -859,10 +864,13 @@ function render() {
   const labels={team:'成员管理',groups:'课题组管理',spaces:support?'受邀课题组':'课题组管理','support-projects':supportPageTitle,detail:'项目详情'};
   const navPage=page==='detail'?(detailOrigin.page==='support-projects'?'support-projects':'spaces'):page;
   const nested=['projects','team','groups','spaces','support-projects'].includes(navPage);
-  document.getElementById('crumb').innerHTML=`${support?'项目管理':'工作课题组'} <span>/</span> <strong>${labels[navPage]||'课题组管理'}</strong>`;
+  document.getElementById('crumb').innerHTML=`${support?(navPage==='spaces'?'项目列表':'项目管理'):'工作课题组'} <span>/</span> <strong>${labels[navPage]||'课题组管理'}</strong>`;
   document.querySelectorAll('[data-nav]').forEach(n=>{const active=n.dataset.nav===(navPage==='groups'?'team':navPage);n.classList.toggle('active',active);if(n.closest('.side-nav')){if(active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');}});
   const menu=document.getElementById('projectSubnav'),menuButton=document.querySelector('[data-project-menu]');
-  menu.hidden=!projectMenuOpen;menuButton.setAttribute('aria-expanded',String(projectMenuOpen));menuButton.classList.toggle('directory-active',nested);
+  menu.hidden=!projectMenuOpen;menuButton.setAttribute('aria-expanded',String(projectMenuOpen));menuButton.classList.toggle('directory-active',nested&&(!support||navPage==='support-projects'));
+  const supportListMenu=document.querySelector('[data-support-list-menu]');
+  document.getElementById('supportListSubnav').hidden=!supportListMenuOpen;
+  supportListMenu.setAttribute('aria-expanded',String(supportListMenuOpen));supportListMenu.classList.toggle('directory-active',support&&navPage==='spaces');
   document.getElementById('navProjectCount').textContent=mySpaces().length;
   if(page==='support-projects')positionProjectSearch();
   const selectAll=main.querySelector('[data-select-all-projects]');
@@ -1639,6 +1647,7 @@ function confirmCollab() {
 
 main.addEventListener('click', e => {
   const a=e.target.closest('button'); if(!a||a.disabled) return;
+  if(a.hasAttribute('data-support-auth-help')){a.setAttribute('aria-expanded',String(a.getAttribute('aria-expanded')!=='true'));return;}
   if(a.dataset.supportProjectAnalysis)return openSupportProject(a.dataset.supportProjectAnalysis,true);
   if(a.dataset.supportProjectDetail)return openSupportProject(a.dataset.supportProjectDetail);
   if(a.dataset.supportListPage){supportListPage=Number(a.dataset.supportListPage);return render();}
@@ -1683,7 +1692,7 @@ main.addEventListener('click', e => {
   if(a.dataset.manageRecord){const r=collabRecords.find(x=>x.id===a.dataset.manageRecord);if(!r) return;return openCollab(r.groupId||groups.find(g=>g.name===r.groupName)?.id,[r.projectId],r.id);}
   if(a.dataset.shareProject)return openShare(a.dataset.shareProject);
 });
-document.querySelector('.sidebar').addEventListener('click',e=>{const menu=e.target.closest('[data-project-menu]');if(menu){projectMenuOpen=!projectMenuOpen;document.getElementById('projectSubnav').hidden=!projectMenuOpen;menu.setAttribute('aria-expanded',String(projectMenuOpen));return;}const a=e.target.closest('[data-nav],.brand');if(a){e.preventDefault();if(a.disabled||a.getAttribute('aria-disabled')==='true')return;navigate(a.dataset.nav||'projects');}});
+document.querySelector('.sidebar').addEventListener('click',e=>{const menu=e.target.closest('[data-project-menu],[data-support-list-menu]');if(menu){const supportList=menu.hasAttribute('data-support-list-menu');const open=supportList?(supportListMenuOpen=!supportListMenuOpen):(projectMenuOpen=!projectMenuOpen);document.getElementById(menu.getAttribute('aria-controls')).hidden=!open;menu.setAttribute('aria-expanded',String(open));return;}const a=e.target.closest('[data-nav],.brand');if(a){e.preventDefault();if(a.disabled||a.getAttribute('aria-disabled')==='true')return;navigate(a.dataset.nav||'projects');}});
 main.addEventListener('input',e=>{
   if(['projectTicketSearch','projectCodeSearch'].includes(e.target.id)){
     const id=e.target.id,pos=e.target.selectionStart,scroll=main.querySelector('.table-scroll')?.scrollLeft||0;
@@ -1731,7 +1740,7 @@ modalRoot.addEventListener('click',e=>{
   if(a.hasAttribute('data-toggle-member-lookup')){modal.lookupOpen=!modal.lookupOpen;return drawMemberLookupOptions();}
   if(a.dataset.pickMemberLookup){const u=platformAccounts.find(u=>u.id===a.dataset.pickMemberLookup);if(!u)return;const input=document.getElementById(memberFieldIds[modal.lookupKey]);input.value=memberLookupValue(u,modal.lookupKey);modal.lookupOpen=false;updateMemberLookup(input);return input.focus();}
   if(a.dataset.collabMemberPage&&modal.type==='collab'){const d=collabProjectDraft(modal,a.dataset.collabTarget);d.page=Number(a.dataset.collabMemberPage);return showCollabModal();}
-  if(!canManage()&&!(canManageGroups()&&['group-create','group-delete','group-members','group-roles','add','directory-add'].includes(modal.type)))return closeModal();
+  if(!canManage()&&!(modal.type==='group-create'&&canCreateGroups())&&!(canManageGroups()&&['group-delete','group-members','group-roles','add','directory-add'].includes(modal.type)))return closeModal();
   if(a.dataset.removeGroupMember)return stageGroupMemberRemoval(a.dataset.removeGroupMember);
   if(a.hasAttribute('data-confirm-delete-group'))return confirmGroupDelete();
   if(a.hasAttribute('data-save-group-members'))return saveGroupMembers();
@@ -1769,7 +1778,7 @@ modalRoot.addEventListener('click',e=>{
     project().members=project().members.filter(x=>x.id!==modal.id);syncRecords(project().id);saveAll();closeModal();render();return notify('成员已从项目中移除');
   }
 });
-modalRoot.addEventListener('submit',e=>{e.preventDefault();if(!canManage()&&!(canManageGroups()&&['memberAddForm','groupForm'].includes(e.target.id)))return;if(e.target.id==='folderForm')confirmFolder();else if(e.target.id==='shareForm')addShareUser();else if(e.target.id==='memberAliasForm')saveMemberAlias();else if(e.target.id==='managerMemberAddForm')confirmManagerMemberAdd();else if(e.target.id==='memberAddForm')submitMemberAdd();else if(e.target.id==='groupForm')confirmGroupCreate();});
+modalRoot.addEventListener('submit',e=>{e.preventDefault();if(!canManage()&&!(e.target.id==='groupForm'&&canCreateGroups())&&!(canManageGroups()&&e.target.id==='memberAddForm'))return;if(e.target.id==='folderForm')confirmFolder();else if(e.target.id==='shareForm')addShareUser();else if(e.target.id==='memberAliasForm')saveMemberAlias();else if(e.target.id==='managerMemberAddForm')confirmManagerMemberAdd();else if(e.target.id==='memberAddForm')submitMemberAdd();else if(e.target.id==='groupForm')confirmGroupCreate();});
 modalRoot.addEventListener('input',e=>{
   if(!modal)return;
   e.target.closest('.field')?.classList.remove('invalid');
@@ -1789,7 +1798,7 @@ modalRoot.addEventListener('change',e=>{
   if(!modal)return;
   if(modal.type==='collab'&&e.target.dataset.collabProject){const id=e.target.dataset.collabProject;if(!collabProjectSource(modal).some(p=>p.id===id))return;modal.selectedProjectIds=e.target.checked?[...new Set([...modal.selectedProjectIds,id])]:modal.selectedProjectIds.filter(x=>x!==id);return showCollabModal();}
   if(modal.type==='collab'&&e.target.hasAttribute('data-select-all-collab-projects')){const q=accountValue(modal.projectQuery),ids=collabProjectSource(modal).filter(p=>`${p.name} ${p.contract||''} ${p.code} ${p.ticket}`.toLowerCase().includes(q)).map(p=>p.id);modal.selectedProjectIds=e.target.checked?[...new Set([...modal.selectedProjectIds,...ids])]:modal.selectedProjectIds.filter(id=>!ids.includes(id));return showCollabModal();}
-  if(modal.readOnly||(!canManage()&&!canManageGroups()))return;
+  if(modal.readOnly||(!canManage()&&!canManageGroups()&&!(modal.type==='group-create'&&canCreateGroups())))return;
   if(e.target.dataset.groupMemberRole&&modal.type==='group-members'){if(groupRoles.includes(e.target.value))modal.roleDrafts[e.target.dataset.groupMemberRole]=e.target.value;return;}
   if(e.target.id==='memberLookupType'){modal.remark=document.getElementById('memberRemark')?.value||'';modal.lookupKey=e.target.value;modal.error='';return showModal();}
   if(e.target.name==='role'&&projectRoles.includes(e.target.value)){modal.selectedRole=e.target.value;return;}
@@ -1829,10 +1838,11 @@ modalRoot.addEventListener('change',e=>{
   if(e.target.dataset.collabMember){const id=e.target.dataset.collabMember,pid=e.target.dataset.collabTarget;changeCollabMember(pid,id,e.target.checked);showCollabModal();modalRoot.querySelector(`[data-collab-project-members="${pid}"] [data-collab-member="${id}"]`)?.focus({preventScroll:true});return;}
   if(e.target.dataset.groupRole){const m=modal.members.find(x=>x.id===e.target.dataset.groupRole);if(m&&!isSupportPerson(m))m.role=e.target.value;}
 });
-document.addEventListener('click',e=>{if(modal?.lookupOpen&&!e.target.closest('.member-lookup-control,.member-lookup-options')){modal.lookupOpen=false;drawMemberLookupOptions();}if(openProjectSearch&&!e.target.closest('.project-search-control'))closeProjectSearch();});
+document.addEventListener('click',e=>{if(!e.target.closest('.support-auth-heading'))main.querySelector('[data-support-auth-help][aria-expanded="true"]')?.setAttribute('aria-expanded','false');if(modal?.lookupOpen&&!e.target.closest('.member-lookup-control,.member-lookup-options')){modal.lookupOpen=false;drawMemberLookupOptions();}if(openProjectSearch&&!e.target.closest('.project-search-control'))closeProjectSearch();});
 window.addEventListener('resize',positionProjectSearch);
 document.addEventListener('scroll',positionProjectSearch,true);
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')main.querySelector('[data-support-auth-help][aria-expanded="true"]')?.setAttribute('aria-expanded','false');
   if(openProjectSearch&&['Escape','Enter'].includes(e.key)&&modalRoot.hidden){const id=openProjectSearch;closeProjectSearch();main.querySelector(`[data-project-search="${id}"]`)?.focus({preventScroll:true});if(e.key==='Escape')return;}
   if(e.key==='Escape'&&!modalRoot.hidden){if(!confirmRoot.hidden){closeConfirmation();document.getElementById('account')?.focus();}else dismissModal();}
   if(e.key==='Tab'&&!modalRoot.hidden){const els=[...modalRoot.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]')].filter(el=>el.offsetParent!==null);const first=els[0],last=els.at(-1);if(!first)return;if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}

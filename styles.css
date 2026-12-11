@@ -318,6 +318,7 @@
 
 /* 技术支持专属四项导航；前两项仅展示，不打开页面。 */
 .sidebar [hidden]{display:none!important}
+.project-nav-group[hidden]{display:none}
 .technical-support-navigation .project-menu-button.directory-active{background:transparent;color:#fff}
 .technical-support-navigation .nav-menu-chevron{margin-left:auto;margin-right:18px;color:#fff;font-size:18px}
 .technical-support-navigation .nav-submenu{gap:0;margin:0 0 8px}
@@ -509,9 +510,14 @@
 .support-reference-link{color:#1677f2;padding:0;background:transparent;text-align:left;font-variant-numeric:tabular-nums}
 button.support-reference-link:hover{text-decoration:underline}
 .support-project-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.technical-auth-badge{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:80px;min-height:24px;padding:2px 4px;border:1px solid var(--sidebar-active-blue);border-radius:4px;background:transparent;color:var(--sidebar-active-blue);font-size:11px;font-weight:700;line-height:1.4;white-space:nowrap}
-.technical-auth-badge.is-revoked{border-color:#b42318;color:#b42318}
-.technical-auth-badge .icon{flex:none;width:12px;height:12px;stroke-width:2.4}
+.support-auth-heading{position:relative;display:inline-flex;align-items:center;gap:5px}
+.support-auth-help{display:inline-grid;width:16px;height:16px;place-items:center;padding:0;border:1px solid #8b98a7;border-radius:50%;background:transparent;color:#4c5b6b;font-size:11px;font-weight:650;line-height:1;flex:none}
+.support-auth-help:hover,.support-auth-help:focus-visible,.support-auth-help[aria-expanded=true]{border-color:#175cd3;color:#175cd3}
+.support-auth-tooltip{position:absolute;z-index:5;top:calc(100% + 8px);left:0;display:grid;gap:8px;width:min(284px,calc(100vw - 32px));padding:11px 12px;border:1px solid #dce2e9;border-radius:6px;background:#fff;color:#354151;box-shadow:0 4px 14px #23334426;font-size:12px;font-weight:400;line-height:1.65;white-space:normal;visibility:hidden;opacity:0;pointer-events:none}
+.support-auth-tooltip strong{font-weight:650;color:#24282e}
+.support-auth-heading:hover .support-auth-tooltip,.support-auth-help:focus-visible+.support-auth-tooltip,.support-auth-help[aria-expanded=true]+.support-auth-tooltip{visibility:visible;opacity:1;pointer-events:auto}
+.technical-auth-badge{display:inline-block;vertical-align:middle;padding:1px 5px;border-radius:3px;background:#eaf6ee;color:#17623d;font-size:12px;font-weight:500;line-height:1.5;white-space:nowrap}
+.technical-auth-badge.is-revoked{background:#fff2df;color:#934608}
 .support-project-actions{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .support-open-button{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:29px;padding:0 3px;border-radius:4px;background:transparent;color:#1266b9;font-size:11px}
 .support-open-button .icon{width:15px;height:15px;color:#1989fa}

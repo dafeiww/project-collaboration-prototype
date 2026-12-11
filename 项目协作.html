@@ -308,6 +308,7 @@
 
 /* 技术支持专属四项导航；前两项仅展示，不打开页面。 */
 .sidebar [hidden]{display:none!important}
+.project-nav-group[hidden]{display:none}
 .technical-support-navigation .project-menu-button.directory-active{background:transparent;color:#fff}
 .technical-support-navigation .nav-menu-chevron{margin-left:auto;margin-right:18px;color:#fff;font-size:18px}
 .technical-support-navigation .nav-submenu{gap:0;margin:0 0 8px}
@@ -499,9 +500,14 @@
 .support-reference-link{color:#1677f2;padding:0;background:transparent;text-align:left;font-variant-numeric:tabular-nums}
 button.support-reference-link:hover{text-decoration:underline}
 .support-project-name{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.technical-auth-badge{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:80px;min-height:24px;padding:2px 4px;border:1px solid var(--sidebar-active-blue);border-radius:4px;background:transparent;color:var(--sidebar-active-blue);font-size:11px;font-weight:700;line-height:1.4;white-space:nowrap}
-.technical-auth-badge.is-revoked{border-color:#b42318;color:#b42318}
-.technical-auth-badge .icon{flex:none;width:12px;height:12px;stroke-width:2.4}
+.support-auth-heading{position:relative;display:inline-flex;align-items:center;gap:5px}
+.support-auth-help{display:inline-grid;width:16px;height:16px;place-items:center;padding:0;border:1px solid #8b98a7;border-radius:50%;background:transparent;color:#4c5b6b;font-size:11px;font-weight:650;line-height:1;flex:none}
+.support-auth-help:hover,.support-auth-help:focus-visible,.support-auth-help[aria-expanded=true]{border-color:#175cd3;color:#175cd3}
+.support-auth-tooltip{position:absolute;z-index:5;top:calc(100% + 8px);left:0;display:grid;gap:8px;width:min(284px,calc(100vw - 32px));padding:11px 12px;border:1px solid #dce2e9;border-radius:6px;background:#fff;color:#354151;box-shadow:0 4px 14px #23334426;font-size:12px;font-weight:400;line-height:1.65;white-space:normal;visibility:hidden;opacity:0;pointer-events:none}
+.support-auth-tooltip strong{font-weight:650;color:#24282e}
+.support-auth-heading:hover .support-auth-tooltip,.support-auth-help:focus-visible+.support-auth-tooltip,.support-auth-help[aria-expanded=true]+.support-auth-tooltip{visibility:visible;opacity:1;pointer-events:auto}
+.technical-auth-badge{display:inline-block;vertical-align:middle;padding:1px 5px;border-radius:3px;background:#eaf6ee;color:#17623d;font-size:12px;font-weight:500;line-height:1.5;white-space:nowrap}
+.technical-auth-badge.is-revoked{background:#fff2df;color:#934608}
 .support-project-actions{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .support-open-button{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:29px;padding:0 3px;border-radius:4px;background:transparent;color:#1266b9;font-size:11px}
 .support-open-button .icon{width:15px;height:15px;color:#1989fa}
@@ -685,6 +691,10 @@ html,body{min-width:1280px}
       <div class="workspace-label"><span class="workspace-logo" data-icon="layers"></span><span>我的科研课题组<small>项目与团队协作</small></span><span class="workspace-indicator"></span></div>
       <div class="side-caption">工作课题组</div>
       <nav class="side-nav">
+        <div class="project-nav-group" id="supportListNavGroup" hidden>
+          <button class="nav-item project-menu-button" data-support-list-menu aria-expanded="true" aria-controls="supportListSubnav"><span class="nav-icon" data-icon="layers"></span><span>项目列表</span><span class="nav-menu-chevron" aria-hidden="true">⌃</span></button>
+          <div class="nav-submenu" id="supportListSubnav" aria-label="项目列表导航"></div>
+        </div>
         <div class="project-nav-group">
           <button class="nav-item project-menu-button" data-project-menu aria-expanded="true" aria-controls="projectSubnav"><span class="nav-icon" data-icon="folder"></span><span id="projectMenuLabel">课题组管理</span><span class="nav-count" id="navProjectCount">8</span><span class="nav-menu-chevron" aria-hidden="true">⌃</span></button>
           <div class="nav-submenu" id="projectSubnav" aria-label="课题组与成员管理">
@@ -764,7 +774,12 @@ window.AnalysisResult = (() => {
   const failedMessage = '[1] "run script with conf." [1] "----Workflow: data filter ==> plot heatmapbody ==> add annotation ==> add legend ==> table created----"';
   const viewerRoleLabels = {owner:'项目拥有者',...identityLabels};
   let root, context, records=[], counters={}, collaborationDemoVersion=0, query='', onlyMine=false, status='success', section='info', panelOpen=true, collapsed=new Set(['mfa','o2pls','kegg','diff','correlation']), toastTimer, lastFocus;
-  const storageKey = () => `personalbio-analysis-records-v1:${context.project.id}`;
+  const pendingCompletions = new Set();
+  const personalRecordStore = () => context.recordAccount==='support';
+  const recordAccountLabel = () => personalRecordStore()?'技术支持账户':context.recordAccount==='customer'?'客户账户':'';
+  const storageKey = () => personalRecordStore()
+    ?`personalbio-analysis-support-records-v1:${encodeURIComponent(context.project.id)}:${encodeURIComponent(context.viewer.id)}`
+    :`personalbio-analysis-records-v1:${context.project.id}`;
   const currentUser = () => context.viewer;
   const mine = record => record.submitterId === currentUser().id;
   const isTechnicalSupport = user => !!user&&user.supportType!=='aftersales'&&(user.projectRole==='support'||user.supportType==='technical'||context.isSupportMember?.(user.id)===true);
@@ -774,7 +789,7 @@ window.AnalysisResult = (() => {
   // 课题组管理员仍需具备项目管理权限才能删除他人的分析记录。
   const canDeleteAny = () => !ownRecordsOnly()&&context.canManageRecords===true;
   const canDeleteRecord = record => canDisplayRecord(record)&&record.status!=='running'&&(canDeleteAny()||context.canSubmit&&mine(record));
-  const canRenameRecord = record => canDisplayRecord(record)&&!['running','failed'].includes(record.status)&&(context.canRenameRecords===true||(mine(record)&&context.canSubmit));
+  const canRenameRecord = record => !isTechnicalSupport(currentUser())&&canDisplayRecord(record)&&!['running','failed'].includes(record.status)&&(context.canRenameRecords===true||(mine(record)&&context.canSubmit));
   const submitterIdentity = user => isTechnicalSupport(user)?'support':user&&user.supportType!=='aftersales'&&Object.hasOwn(identityLabels,user.projectRole)?user.projectRole:'';
   const recordIdentity = record => {
     if(record.submitterIdentity==='support'||isTechnicalSupport(context.participants.find(user=>user.id===record.submitterId)))return 'support';
@@ -904,8 +919,9 @@ window.AnalysisResult = (() => {
     try {
       const saved=JSON.parse(localStorage.getItem(storageKey()));
       if(!saved||!Array.isArray(saved.records)||!saved.records.every(r=>r.id&&r.submitterId&&r.createdAt&&methodFor(r.methodId).id===r.methodId))throw new Error('no saved records');
-      records=saved.records.map(r=>{
-        const record=r.status==='running'&&!String(r.id).startsWith('seed-running-')?{...r,status:'success'}:{...r};
+      const personal=personalRecordStore();
+      records=saved.records.filter(r=>!personal||mine(r)).map(r=>{
+        const record=r.status==='running'&&!String(r.id).startsWith('seed-running-')&&!pendingCompletions.has(r.id)?{...r,status:'success'}:{...r};
         if(r.status==='failed')record.errorMessage=record.errorMessage||failedMessage;
         record.submitterRemark=recordRemark(record);
         if(!record.submitterIdentity||record.submitterIdentity==='historical'||record.submitterIdentitySource==='current'){
@@ -914,9 +930,14 @@ window.AnalysisResult = (() => {
         }
         return record;
       });
-      counters=saved.counters||{};collaborationDemoVersion=Number(saved.collaborationDemoVersion)||0;upgradeCollaborationExamples();upgradeRunningExamples();upgradeFailedExamples();upgradeFourRoleExamples();save();
+      counters=saved.counters||{};collaborationDemoVersion=Number(saved.collaborationDemoVersion)||0;
+      if(!personal){upgradeCollaborationExamples();upgradeRunningExamples();upgradeFailedExamples();upgradeFourRoleExamples();}
+      save();
     }
-    catch { seed(); }
+    catch {
+      if(personalRecordStore()){records=[];counters={};collaborationDemoVersion=0;}
+      else seed();
+    }
   }
   const searchText = value => String(value??'').normalize('NFKC').toLowerCase();
   const compactSearchText = value => searchText(value).replace(/[^\p{L}\p{N}]/gu,'');
@@ -962,7 +983,7 @@ window.AnalysisResult = (() => {
       const categoryMethods=methods.filter(m=>m.category===category&&list.some(r=>r.methodId===m.id));
       if(!categoryMethods.length)return '';
       return `<section class="ar-category"><div class="ar-category-title">${category}<span>${list.filter(r=>categoryMethods.some(m=>m.id===r.methodId)).length}</span></div>${categoryMethods.map(m=>{const items=list.filter(r=>r.methodId===m.id),closed=collapsed.has(m.id);return `<div class="ar-method"><button class="ar-method-toggle" data-ar-method="${m.id}" aria-expanded="${!closed}">${m.label}<span class="ar-method-count">${items.length} 条 · ${new Set(items.map(r=>r.submitterId)).size} 人</span>${svg(closed?'chevron':'up')}</button>${closed?'':items.map(recordRow).join('')}</div>`;}).join('')}</section>`;
-    }).join(''):`<div class="ar-empty">${svg('search')}<strong>${query?'没有找到匹配的记录':onlyMine?'暂无你提交的记录':`暂无${statusLabels[status]}记录`}</strong><span>${query?'试试其他分析名称、提交人或用户名':ownRecordsOnly()?'当前身份仅可查看本人提交的记录':onlyMine?'切换到全部记录可查看其他人的分析记录':'提交分析后，可在这里查看进度'}</span>${query?'<br><button class="ar-button quiet" data-ar-clear>清除搜索</button>':''}</div>`;
+    }).join(''):`<div class="ar-empty">${svg('search')}<strong>${query?'没有找到匹配的记录':onlyMine?'暂无你提交的记录':`暂无${statusLabels[status]}记录`}</strong><span>${query?'试试其他分析名称、提交人或用户名':personalRecordStore()?'提交分析后，记录会保存到你的技术支持账户':ownRecordsOnly()?'当前身份仅可查看本人提交的记录':onlyMine?'切换到全部记录可查看其他人的分析记录':'提交分析后，可在这里查看进度'}</span>${query?'<br><button class="ar-button quiet" data-ar-clear>清除搜索</button>':''}</div>`;
   }
   function projectInfo() {
     const p=context.project;
@@ -977,9 +998,9 @@ window.AnalysisResult = (() => {
     const content=root.querySelector('#arContent');
     if(section==='info'){content.innerHTML=projectInfo();return;}
     const method=methodFor(section);
-    content.innerHTML=context.canSubmit?`<section class="ar-analysis-view"><h2>${method.label}</h2><p>选择分组方案并提交分析，记录会显示提交人和提交时间。</p><form id="arAnalysisForm" class="ar-config-form"><label class="ar-field"><span class="ar-field-label">分析方法</span><select class="ar-input" id="arMethodInput" name="methodId">${methods.map(m=>`<option value="${m.id}" ${m.id===method.id?'selected':''}>${m.label}</option>`).join('')}</select></label><label class="ar-field"><span class="ar-field-label">分组方案</span><select class="ar-input" id="arGroupInput" name="group"><option value="Treat1">Treat1</option><option value="Treat2">Treat2</option><option value="Control">Control</option></select></label><label class="ar-field"><span class="ar-field-label">分析名称 <small>选填</small></span><input class="ar-input" id="arNameInput" name="name" maxlength="80" autocomplete="off" placeholder="${esc(generatedName(method.id,'Treat1',(counters[`${method.id}:Treat1`]||0)+1))}"><span class="ar-field-hint" id="arAutoName">留空自动命名：${esc(generatedName(method.id,'Treat1',(counters[`${method.id}:Treat1`]||0)+1))}</span></label><label class="ar-field"><span class="ar-field-label">提交人</span><input class="ar-input" value="${esc(currentUser().name)}（${esc(currentUser().account)}） · ${esc(currentUser().remark||identityLabels[submitterIdentity(currentUser())]||'')}" readonly></label><div class="ar-form-actions"><button type="submit" class="ar-button primary" ${context.canSubmit?'':'disabled'}>${svg('plus')}提交分析</button><button type="button" class="ar-button" data-ar-show-records>查看分析记录</button></div>${context.canSubmit?'':'<span class="ar-field-hint">当前账号可查看此项目的分析结果。</span>'}</form></section>`:`<section class="ar-analysis-view"><h2>${method.label}</h2><div class="ar-readonly-notice">${ownRecordsOnly()?'技术支持仅可查看自己提交的分析记录。':'当前项目访问者仅可查看分析结果，不能提交、修改或删除分析记录。'}</div><div class="ar-form-actions"><button type="button" class="ar-button" data-ar-show-records>查看分析记录</button></div></section>`;
+    content.innerHTML=context.canSubmit?`<section class="ar-analysis-view"><h2>${method.label}</h2><p>选择分组方案并提交分析。${recordAccountLabel()?`本次记录将保存到${recordAccountLabel()}。`:'记录会显示提交人和提交时间。'}</p><form id="arAnalysisForm" class="ar-config-form"><label class="ar-field"><span class="ar-field-label">分析方法</span><select class="ar-input" id="arMethodInput" name="methodId">${methods.map(m=>`<option value="${m.id}" ${m.id===method.id?'selected':''}>${m.label}</option>`).join('')}</select></label><label class="ar-field"><span class="ar-field-label">分组方案</span><select class="ar-input" id="arGroupInput" name="group"><option value="Treat1">Treat1</option><option value="Treat2">Treat2</option><option value="Control">Control</option></select></label><label class="ar-field"><span class="ar-field-label">分析名称 <small>选填</small></span><input class="ar-input" id="arNameInput" name="name" maxlength="80" autocomplete="off" placeholder="${esc(generatedName(method.id,'Treat1',(counters[`${method.id}:Treat1`]||0)+1))}"><span class="ar-field-hint" id="arAutoName">留空自动命名：${esc(generatedName(method.id,'Treat1',(counters[`${method.id}:Treat1`]||0)+1))}</span></label><label class="ar-field"><span class="ar-field-label">提交人</span><input class="ar-input" value="${esc(currentUser().name)}（${esc(currentUser().account)}） · ${esc(currentUser().remark||identityLabels[submitterIdentity(currentUser())]||'')}" readonly></label><div class="ar-form-actions"><button type="submit" class="ar-button primary" ${context.canSubmit?'':'disabled'}>${svg('plus')}提交分析</button><button type="button" class="ar-button" data-ar-show-records>查看分析记录</button></div>${context.canSubmit?'':'<span class="ar-field-hint">当前账号可查看此项目的分析结果。</span>'}</form></section>`:`<section class="ar-analysis-view"><h2>${method.label}</h2><div class="ar-readonly-notice">${ownRecordsOnly()?'当前仅可查看此账户中由你提交的分析记录。':'当前项目访问者仅可查看分析结果，不能提交、修改或删除分析记录。'}</div><div class="ar-form-actions"><button type="button" class="ar-button" data-ar-show-records>查看分析记录</button></div></section>`;
   }
-  function toast(message) { const el=root.querySelector('#arToast');el.textContent=message;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true;},2600); }
+  function toast(message) { const el=root?.querySelector('#arToast');if(!el)return;el.textContent=message;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true;},2600); }
   function closeDialog() { const dialog=root.querySelector('#arDialog');if(dialog.open)dialog.close();if(lastFocus?.isConnected)lastFocus.focus(); }
   function dialog(title,body,footer) {
     const el=root.querySelector('#arDialog');lastFocus=document.activeElement;
@@ -998,29 +1019,50 @@ window.AnalysisResult = (() => {
   }
   function deleteRecord(id) {
     const r=records.find(r=>r.id===id);if(!canDeleteRecord(r))return;
-    dialog('删除分析记录',`<p>确认删除“${esc(r.name)}”？</p><p>提交人：${esc(r.submitterName)} ${roleTag(r)}</p><p class="ar-field-hint">确认后，将从本项目的分析记录中删除这一条运行记录。</p>`,`<button class="ar-button" data-ar-dialog-close>取消</button><button class="ar-button danger" data-ar-confirm-delete="${esc(id)}">确认删除</button>`);
+    dialog('删除分析记录',`<p>确认删除“${esc(r.name)}”？</p><p>提交人：${esc(r.submitterName)} ${roleTag(r)}</p><p class="ar-field-hint">确认后，将从${recordAccountLabel()||'本项目'}的分析记录中删除这一条运行记录。</p>`,`<button class="ar-button" data-ar-dialog-close>取消</button><button class="ar-button danger" data-ar-confirm-delete="${esc(id)}">确认删除</button>`);
   }
   function updateAutoName() {
     const methodId=root.querySelector('#arMethodInput').value,group=root.querySelector('#arGroupInput').value;
     const name=generatedName(methodId,group,(counters[`${methodId}:${group}`]||0)+1);
     root.querySelector('#arNameInput').placeholder=name;root.querySelector('#arAutoName').textContent=`留空自动命名：${name}`;
   }
+  function completeAnalysis(id,methodId,key,viewerId) {
+    pendingCompletions.delete(id);
+    if(!context||storageKey()!==key){
+      try{
+        const saved=JSON.parse(localStorage.getItem(key));
+        const record=saved?.records?.find(item=>item.id===id&&item.submitterId===viewerId);
+        if(record?.status!=='running')return;
+        record.status='success';
+        localStorage.setItem(key,JSON.stringify(saved));
+      }catch{}
+      return;
+    }
+    const record=records.find(item=>item.id===id&&item.submitterId===viewerId);
+    if(record?.status!=='running')return;
+    record.status='success';save();
+    if(!canDisplayRecord(record))return;
+    if(currentUser().id===viewerId&&status==='running'){status='success';collapsed.delete(methodId);}
+    renderRecords();
+    if(currentUser().id===viewerId)toast('示例分析已完成');
+  }
   function submitAnalysis(form) {
     if(!context.canSubmit)return;
     const data=new FormData(form),methodId=data.get('methodId'),group=data.get('group'),sequence=nextSequence(methodId,group),author=currentUser();
     const r={id:`AN-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,methodId,group,sequence,name:String(data.get('name')||'').trim()||generatedName(methodId,group,sequence),...submitterSnapshot(author),createdAt:new Date().toISOString(),status:'running',progress:0};
+    const key=storageKey();
+    pendingCompletions.add(r.id);
     records.push(r);save();status='running';panelOpen=true;query='';root.querySelector('#arRecordSearch').value='';collapsed.delete(methodId);renderRecords();form.reset();updateAutoName();toast('分析已提交，可在运行中查看');
-    const projectId=context.project.id;
-    setTimeout(()=>{if(context?.project.id!==projectId)return;const record=records.find(item=>item.id===r.id);if(!record)return;record.status='success';save();if(status==='running'){status='success';collapsed.delete(methodId);}renderRecords();toast('示例分析已完成');},1800);
+    setTimeout(()=>completeAnalysis(r.id,methodId,key,author.id),1800);
   }
   function showReport() {
     const list=records.filter(r=>r.status==='success'&&canDisplayRecord(r)&&(!onlyMine||mine(r)));
-    dialog('分析记录汇总',`<p>${ownRecordsOnly()||onlyMine?'我提交的':'当前项目共有'} ${list.length} 条成功记录。</p><p class="ar-field-hint">导出内容包含分析名称、提交人、提交身份、提交时间及分组方案。</p>`,'<button class="ar-button" data-ar-dialog-close>关闭</button><button class="ar-button primary" data-ar-export>导出记录</button>');
+    dialog('分析记录汇总',`<p>${ownRecordsOnly()||onlyMine?'我提交的':'当前项目共有'} ${list.length} 条成功记录。</p><p class="ar-field-hint">${recordAccountLabel()?`记录归属：${recordAccountLabel()}。`:''}导出内容包含分析名称、提交人、提交身份、提交时间及分组方案。</p>`,'<button class="ar-button" data-ar-dialog-close>关闭</button><button class="ar-button primary" data-ar-export>导出记录</button>');
   }
   function exportRecords() {
     const list=records.filter(r=>r.status==='success'&&canDisplayRecord(r)&&(!onlyMine||mine(r))),cell=value=>'"'+String(value).replace(/"/g,'""')+'"';
     const csv='\ufeff'+[['分析名称','分析方法','分组方案','提交人','成员别称','提交身份','用户名','提交时间'],...list.map(r=>[r.name,methodFor(r.methodId).label,r.group,r.submitterName,recordRemark(r),identityLabel(r),r.submitterAccount,dateParts(r.createdAt)])].map(row=>row.map(cell).join(',')).join('\r\n');
-    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`${context.project.code}-分析记录.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);closeDialog();toast('分析记录已导出');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`${context.project.code}${personalRecordStore()?'-技术支持账户':''}-分析记录.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);closeDialog();toast('分析记录已导出');
   }
   function bind() {
     root.addEventListener('click',event=>{
@@ -1055,11 +1097,11 @@ window.AnalysisResult = (() => {
   }
   function mount(options) {
     if(!root){root=document.createElement('div');root.id='analysisResultRoot';document.body.append(root);bind();}
-    const changed=!context||context.project.id!==options.project.id||context.viewer.id!==options.viewer.id||context.viewer.projectRole!==options.viewer.projectRole||context.onlyOwnRecords!==options.onlyOwnRecords;
+    const changed=!context||context.project.id!==options.project.id||context.viewer.id!==options.viewer.id||context.viewer.projectRole!==options.viewer.projectRole||['recordAccount','onlyOwnRecords','canSubmit','canManageRecords','canRenameRecords'].some(key=>context[key]!==options[key]);
     context=options;root.hidden=false;document.body.classList.add('analysis-result-mode');
     if(!changed&&root.querySelector('.ar-page'))return;
     query='';onlyMine=ownRecordsOnly();status='success';section='info';panelOpen=true;collapsed=new Set(['mfa','o2pls','kegg','diff','correlation']);load();
-    root.innerHTML=`<div class="ar-page" data-screen-label="项目分析结果"><header class="ar-top"><div class="ar-brand"><svg class="ar-brand-mark" viewBox="0 0 56 44" fill="none" aria-hidden="true"><path d="M12 36C-2 36 1 19 13 18 17-1 47 0 48 20 62 24 54 39 43 38H12Z" fill="white"/><path d="m13 28 20-17m-16 23 20-17m-15 21 20-17M12 20l27 10M13 27l23 9" stroke="#424d5b" stroke-width="3"/></svg><div><strong>派森诺基因云</strong><small>GENES CLOUD</small></div></div><nav class="ar-top-nav" aria-label="平台导航"><span>云分析</span><span>云图汇⌄</span><span>云学院</span></nav><div class="ar-top-actions"><button class="ar-top-back" data-ar-back>${svg('back')}${esc(context.backLabel||'返回项目详情')}</button><div class="ar-top-user"><span class="ar-role-label">${esc(viewerRoleLabels[isTechnicalSupport(currentUser())?'support':currentUser().projectRole]||'')}</span><span>${esc(currentUser().name)}</span></div></div></header><div class="ar-layout"><aside class="ar-sidebar" aria-label="分析功能导航"><button class="ar-nav active" data-ar-nav="info">${svg('grid')}<span class="ar-nav-label">项目概况</span></button><button class="ar-nav" disabled>${svg('folder')}<span class="ar-nav-label">数据系统管理</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="diff">${svg('folder')}<span class="ar-nav-label">差异数据</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('document')}<span class="ar-nav-label">一键分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('palette')}<span class="ar-nav-label">图形配色管理</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="kegg">${svg('network')}<span class="ar-nav-label">共有差异与通路分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="correlation">${svg('chart')}<span class="ar-nav-label">相关性分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="coia">${svg('layers')}<span class="ar-nav-label">一致性分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="cca">${svg('chart')}<span class="ar-nav-label">约束排序分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('chart')}<span class="ar-nav-label">机器学习分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('network')}<span class="ar-nav-label">WGCNA分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('network')}<span class="ar-nav-label">MIMOSA2分析</span><span class="ar-chevron">${svg('chevron')}</span></button><span class="ar-side-foot">科研协作 · 结果共享</span></aside><main class="ar-main"><div class="ar-toolbar"><div class="ar-toolbar-left"><span class="ar-breadcrumb">项目概况</span><span class="ar-guide">${svg('document')}方法介绍和绘图指南${svg('chevron')}</span></div><div class="ar-toolbar-right"><div class="ar-statuses">${['queued','running','success','failed'].map(s=>`<button class="ar-status ${s}" data-ar-status="${s}" title="${statusLabels[s]}分析记录" aria-controls="arRecordPanel">${svg(s)}<b>0</b></button>`).join('')}</div><button class="ar-button" data-ar-new ${context.canSubmit?'':'disabled'}>${svg('plus')}新建分析</button><button class="ar-button primary" data-ar-report>生成报告</button></div></div><section class="ar-content" id="arContent"></section><aside class="ar-record-panel" id="arRecordPanel" aria-label="分析记录"><div class="ar-panel-heading"><div class="ar-panel-title"><span id="arRecordTitle">分析记录（成功）</span><span class="ar-panel-count" id="arStatusCount">20</span></div><button class="ar-icon-button" data-ar-panel-close aria-label="关闭分析记录">${svg('close')}</button></div><div class="ar-panel-tools"><label class="ar-search">${svg('search')}<input id="arRecordSearch" type="search" placeholder="模糊搜索分析名称、提交人或用户名" aria-label="搜索分析记录"></label><div class="ar-record-scopes" role="group" aria-label="记录范围" ${ownRecordsOnly()?'hidden':''}><button type="button" class="ar-record-scope active" data-ar-scope="all" aria-pressed="true">全部记录 <b id="arAllCount">0</b></button><button type="button" class="ar-record-scope" data-ar-scope="mine" aria-pressed="false">我提交的 <b id="arMineCount">0</b></button></div><div class="ar-record-own-scope" ${ownRecordsOnly()?'':'hidden'}>${svg('info')}仅展示我提交的记录</div></div><div class="ar-panel-list" id="arRecordList"></div></aside></main></div><dialog class="ar-dialog" id="arDialog" aria-label="分析记录操作"></dialog><div class="ar-toast" id="arToast" role="status" aria-live="polite" hidden></div></div>`;
+    root.innerHTML=`<div class="ar-page" data-screen-label="项目分析结果"><header class="ar-top"><div class="ar-brand"><svg class="ar-brand-mark" viewBox="0 0 56 44" fill="none" aria-hidden="true"><path d="M12 36C-2 36 1 19 13 18 17-1 47 0 48 20 62 24 54 39 43 38H12Z" fill="white"/><path d="m13 28 20-17m-16 23 20-17m-15 21 20-17M12 20l27 10M13 27l23 9" stroke="#424d5b" stroke-width="3"/></svg><div><strong>派森诺基因云</strong><small>GENES CLOUD</small></div></div><nav class="ar-top-nav" aria-label="平台导航"><span>云分析</span><span>云图汇⌄</span><span>云学院</span></nav><div class="ar-top-actions"><button class="ar-top-back" data-ar-back>${svg('back')}${esc(context.backLabel||'返回项目详情')}</button><div class="ar-top-user"><span class="ar-role-label">${esc(viewerRoleLabels[isTechnicalSupport(currentUser())?'support':currentUser().projectRole]||'')}</span><span>${esc(currentUser().name)}</span></div></div></header><div class="ar-layout"><aside class="ar-sidebar" aria-label="分析功能导航"><button class="ar-nav active" data-ar-nav="info">${svg('grid')}<span class="ar-nav-label">项目概况</span></button><button class="ar-nav" disabled>${svg('folder')}<span class="ar-nav-label">数据系统管理</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="diff">${svg('folder')}<span class="ar-nav-label">差异数据</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('document')}<span class="ar-nav-label">一键分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('palette')}<span class="ar-nav-label">图形配色管理</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="kegg">${svg('network')}<span class="ar-nav-label">共有差异与通路分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="correlation">${svg('chart')}<span class="ar-nav-label">相关性分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="coia">${svg('layers')}<span class="ar-nav-label">一致性分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="cca">${svg('chart')}<span class="ar-nav-label">约束排序分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('chart')}<span class="ar-nav-label">机器学习分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('network')}<span class="ar-nav-label">WGCNA分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('network')}<span class="ar-nav-label">MIMOSA2分析</span><span class="ar-chevron">${svg('chevron')}</span></button><span class="ar-side-foot">科研协作 · 结果共享</span></aside><main class="ar-main"><div class="ar-toolbar"><div class="ar-toolbar-left"><span class="ar-breadcrumb">项目概况</span><span class="ar-guide">${svg('document')}方法介绍和绘图指南${svg('chevron')}</span></div><div class="ar-toolbar-right"><div class="ar-statuses">${['queued','running','success','failed'].map(s=>`<button class="ar-status ${s}" data-ar-status="${s}" title="${statusLabels[s]}分析记录" aria-controls="arRecordPanel">${svg(s)}<b>0</b></button>`).join('')}</div><button class="ar-button" data-ar-new ${context.canSubmit?'':'disabled'}>${svg('plus')}新建分析</button><button class="ar-button primary" data-ar-report>生成报告</button></div></div><section class="ar-content" id="arContent"></section><aside class="ar-record-panel" id="arRecordPanel" aria-label="分析记录"><div class="ar-panel-heading"><div class="ar-panel-title"><span id="arRecordTitle">分析记录（成功）</span><span class="ar-panel-count" id="arStatusCount">20</span></div><button class="ar-icon-button" data-ar-panel-close aria-label="关闭分析记录">${svg('close')}</button></div><div class="ar-panel-tools"><label class="ar-search">${svg('search')}<input id="arRecordSearch" type="search" placeholder="模糊搜索分析名称、提交人或用户名" aria-label="搜索分析记录"></label><div class="ar-record-scopes" role="group" aria-label="记录范围" ${ownRecordsOnly()?'hidden':''}><button type="button" class="ar-record-scope active" data-ar-scope="all" aria-pressed="true">全部记录 <b id="arAllCount">0</b></button><button type="button" class="ar-record-scope" data-ar-scope="mine" aria-pressed="false">我提交的 <b id="arMineCount">0</b></button></div><div class="ar-record-own-scope" ${ownRecordsOnly()?'':'hidden'}>${svg('info')}仅展示我提交的记录${recordAccountLabel()?` · 归属：${recordAccountLabel()}`:''}</div></div><div class="ar-panel-list" id="arRecordList"></div></aside></main></div><dialog class="ar-dialog" id="arDialog" aria-label="分析记录操作"></dialog><div class="ar-toast" id="arToast" role="status" aria-live="polite" hidden></div></div>`;
     renderSection();renderRecords();
   }
   function unmount() { if(!root)return;const dialog=root.querySelector('#arDialog');if(dialog?.open)dialog.close();root.hidden=true;document.body.classList.remove('analysis-result-mode');context=null;clearTimeout(toastTimer); }
@@ -1090,7 +1132,6 @@ icons.share = '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circ
 icons.download = '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>';
 icons.trash = '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>';
 icons.check = '<path d="m5 12 4 4L19 6"/>';
-icons.cross = '<path d="m6 6 12 12M18 6 6 18"/>';
 icons.refresh = '<path d="M20 11a8 8 0 1 0-2 6m2-12v6h-6"/>';
 function icon(name, cls = 'icon') { return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`; }
 document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon, 'icon'); });
@@ -1418,7 +1459,7 @@ const supportRevocationDemo={id:'demo-support-revoked',ticket:'DEMO-TICKET',cont
 projects.push(supportRevocationDemo);
 for(const g of groups)g.name=g.name.replaceAll('空'+'间','课题组');
 for(const r of collabRecords)if(r.groupName)r.groupName=r.groupName.replaceAll('空'+'间','课题组');
-let projectMenuOpen=true;
+let projectMenuOpen=true,supportListMenuOpen=true;
 let supportUserId=projectSupportPeople.some(u=>u.id===previewParams.get('supportUser'))?previewParams.get('supportUser'):'support-1';
 let collaborationGroupPresetId=null, collabDraftProjectIds=[],spaceTab='joined',groupProjectId=null,aliasEditId=null;
 let page = 'spaces', activeProjectId = 'analysis', tab = 'data', listTab = 'mine', identity = 'owner', search = '', projectTicketSearch = '', projectCodeSearch = '', selectedProjectIds = [], modal = null, toastTimer, confirmationTimer, returnFocus = null;
@@ -1536,6 +1577,7 @@ function confirmExitProject() {
 function canManageProject(p) { return !!p&&['owner','admin'].includes(projectAccessRole(p)); }
 
 function isProjectSupportViewer() { return isSupportPerson(person(currentUserId())); }
+function isTechnicalSupportViewer() { return person(currentUserId()).supportType==='technical'; }
 function canManageProjectMembers(p) { return canManageProject(p)&&!isProjectSupportViewer(); }
 // 项目分享同样只由项目拥有者操作：支持人员可以查看项目，不能指定或取消共享用户。
 function canManageProjectShare(p) { return canManageProject(p)&&!isProjectSupportViewer(); }
@@ -1564,7 +1606,7 @@ function visibleProjects() { if(isProjectSupportViewer())return supportProjects(
 function canManage() { return !isProjectSupportViewer()&&(page==='detail'?canManageProject(project()):true); }
 
 function canManageGroups() { return isProjectManagementView()||identity==='member'; }
-function canCreateGroups() { return !isProjectSupportViewer(); }
+function canCreateGroups() { return !isProjectSupportViewer()||isTechnicalSupportViewer(); }
 
 function seedGroupInvitationExamples() {
   if(groupInvitationExamplesSeeded)return;
@@ -1624,7 +1666,7 @@ function normalizeManagerProjectExamples() {
   }
   managerProjectOwnershipSeeded=true;
 }
-function chooseRoleLanding() { page=isProjectSupportViewer()?'support-projects':'spaces';spaceTab='joined';supportListPage=1; }
+function chooseRoleLanding() { page=isProjectSupportViewer()?'support-projects':'spaces';if(page==='support-projects')projectMenuOpen=true;spaceTab='joined';supportListPage=1; }
 
 function switchPreviewRole(next,userId=null) {
   if(!Object.hasOwn(previewRoleNames,next))return;
@@ -1639,14 +1681,16 @@ function switchPreviewRole(next,userId=null) {
 function renderRolePreview() {
   const viewer=person(currentUserId()),support=identity==='support';
   document.querySelector('.sidebar').classList.toggle('technical-support-navigation',support);
+  document.getElementById('supportListNavGroup').hidden=!support;
+  document.getElementById('supportListSubnav').innerHTML=support?'<button class="nav-item nav-sub-item" data-nav="spaces"><span class="nav-sub-dot"></span>受邀课题组</button>':'';
   document.getElementById('projectMenuLabel').textContent=support?'项目管理':'课题组管理';
   const subnav=document.getElementById('projectSubnav');
-  subnav.innerHTML=support?`<button class="nav-item nav-sub-item" data-nav="support-projects"><span class="nav-sub-dot"></span>${supportPageTitle}</button><button class="nav-item nav-sub-item" data-nav="spaces"><span class="nav-sub-dot"></span>受邀课题组</button>`:'<button class="nav-item nav-sub-item" data-nav="spaces"><span class="nav-sub-dot"></span>课题组管理</button><button class="nav-item nav-sub-item" data-nav="team"><span class="nav-sub-dot"></span>成员管理</button>';
+  subnav.innerHTML=support?`<button class="nav-item nav-sub-item" data-nav="support-projects"><span class="nav-sub-dot"></span>${supportPageTitle}</button>`:'<button class="nav-item nav-sub-item" data-nav="spaces"><span class="nav-sub-dot"></span>课题组管理</button><button class="nav-item nav-sub-item" data-nav="team"><span class="nav-sub-dot"></span>成员管理</button>';
   subnav.setAttribute('aria-label',support?'项目管理导航':'课题组与成员管理');
   document.querySelector('[data-project-menu] .nav-icon').innerHTML=icon(support?'folder':'people');
   document.getElementById('navProjectCount').hidden=support;
   document.querySelectorAll('[data-preview-role]').forEach(button=>{const active=button.dataset.previewRole===identity;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
-  document.getElementById('rolePreviewCaption').textContent=support?'查看本人项目授权状态':identity==='member'?'可创建课题组、添加成员，并查看受邀课题组':'可管理拥有或受邀管理的项目';
+  document.getElementById('rolePreviewCaption').textContent=support?'查看本人项目和课题组':identity==='member'?'可创建课题组、添加成员，并查看受邀课题组':'可管理拥有或受邀管理的项目';
   document.getElementById('currentRoleLabel').textContent=`${support?supportTypes[viewer.supportType]:previewRoleNames[identity]} · ${viewer.name}`;
   document.getElementById('recipientAccountControl').hidden=identity!=='member';
   const select=document.getElementById('recipientSelect');
@@ -1673,7 +1717,8 @@ function navigate(next, options = {}) {
   if(!['team','groups','spaces','support-projects','detail','analysis-result'].includes(next))next=support?'support-projects':'spaces';
   if(next==='spaces'&&!options.preserveSpaceTab)spaceTab='joined';
   if(next==='support-projects')supportListPage=1;
-  projectMenuOpen=true;page=next;search='';resetProjectSearch();render();window.scrollTo({top:0,behavior:'instant'});
+  if(support&&next==='spaces')supportListMenuOpen=true;else projectMenuOpen=true;
+  page=next;search='';resetProjectSearch();render();window.scrollTo({top:0,behavior:'instant'});
 }
 
 function canManageCollaborationMembers() { return page==='detail'&&canManageProjectMembers(project()); }
@@ -1726,15 +1771,11 @@ function filteredProjects() {
 }
 
 function supportProjectOwner(p) { return person(p.members.find(m=>m.role==='owner')?.id||p.ownerUserId||'owner-1'); }
-function technicalSupportStatusTag(p,active) {
-  const user=person(currentUserId()),revocation=p.technicalSupportRevocations?.[user.id];
-  const assignment=[p.technicalSupportAssignment,p.supportAssignment].find(a=>a?.personId===user.id);
-  const timestamp=active?assignment?.addedAt:revocation?.revokedAt,operator=active?assignment?.addedBy:revocation?.revokedBy;
-  const date=timestamp?new Date(timestamp.includes(' ')?timestamp.replace(' ','T')+'+08:00':timestamp):null;
-  const time=date&&!isNaN(date)?date.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}):'';
-  const label=active?'已授权':'已取消授权';
-  const description=[label,`${supportTypes[user.supportType]}：${user.name}（${user.account}）`,time?`${active?'授权时间':'取消时间'}：${time}`:'',operator?`${active?'授权人':'取消人'}：${person(operator).name}`:''].filter(Boolean).join('\n');
-  return `<span class="technical-auth-badge${active?'':' is-revoked'}" title="${safe(description)}" aria-label="${safe(description)}">${icon(active?'check':'cross')}${label}</span>`;
+function technicalSupportStatusTag(active) {
+  return `<span class="technical-auth-badge${active?'':' is-revoked'}">${active?'已授权':'已取消授权'}</span>`;
+}
+function supportAuthorizationHeading() {
+  return `<span class="support-auth-heading"><span>授权状态</span><button type="button" class="support-auth-help" data-support-auth-help aria-label="查看授权状态说明" aria-expanded="false" aria-controls="supportAuthHelp" aria-describedby="supportAuthHelp">?</button><span class="support-auth-tooltip" id="supportAuthHelp" role="tooltip"><span><strong>已授权：</strong>技术支持参与协作，数据归入客户账户。</span><span><strong>取消授权：</strong>技术支持可继续操作，后续数据归入技术支持账户。</span></span></span>`;
 }
 function renderSupportProjects() {
   const uid=currentUserId(),all=supportProjects();
@@ -1750,7 +1791,7 @@ function renderSupportProjects() {
     <td><div class="support-ticket"><span class="support-reference-link">${safe(p.ticket)}</span><button class="copy-ticket" type="button" data-copy-ticket="${safe(p.id)}" aria-label="复制开题单号 ${safe(p.ticket)}" title="复制开题单号">${icon('copy')}</button></div></td>
     <td><span class="support-reference-link">${safe(p.contract)}</span></td>
     <td><button type="button" class="support-reference-link" data-support-project-analysis="${safe(p.id)}" title="查看分析记录">${safe(p.code)}</button></td>
-    <td class="support-auth-cell">${technicalSupportStatusTag(p,active)}</td>
+    <td class="support-auth-cell">${technicalSupportStatusTag(active)}</td>
     <td class="support-name-cell"><span class="support-project-name" title="${safe(p.name)}">${safe(p.name)}</span></td>
     <td>${safe(p.category)}</td><td>${safe(supportProjectOwner(p).account||'—')}</td>
     <td class="support-fixed-actions"><div class="support-project-actions"><button type="button" class="support-open-button" data-support-project-detail="${safe(p.id)}" title="项目数据" aria-label="查看 ${safe(p.name)} 项目数据">${icon('folder')}<span>项目数据</span></button><span aria-hidden="true" class="support-action-divider"></span><button type="button" class="support-open-button" data-support-project-analysis="${safe(p.id)}" title="分析记录" aria-label="查看 ${safe(p.name)} 分析记录">${icon('chart')}<span>分析记录</span></button></div></td>
@@ -1761,7 +1802,7 @@ function renderSupportProjects() {
   <section class="support-project-surface surface">
     <div class="support-project-toolbar"><div class="support-project-toolbar-title"><h2>支持项目 <span class="support-project-count">${all.length}</span></h2></div><div class="support-project-toolbar-actions">${searchField('supportProjectSearch','搜索项目名称、编号或平台用户')}<button type="button" class="btn support-refresh" data-refresh-support-projects>${icon('refresh')}刷新</button></div></div>
     <div class="table-shell support-project-table"><div class="table-scroll"><table><colgroup><col class="support-col-ticket"><col class="support-col-contract"><col class="support-col-code"><col class="support-col-auth"><col class="support-col-name"><col class="support-col-category"><col class="support-col-user"><col class="support-col-action"></colgroup><thead><tr>
-      <th><div class="project-column-heading">开题单号${projectColumnSearch('projectTicketSearch','开题单号',projectTicketSearch)}</div></th><th>合同编号</th><th><div class="project-column-heading">项目编号${projectColumnSearch('projectCodeSearch','项目编号',projectCodeSearch)}</div></th><th scope="col" class="support-auth-cell">授权状态</th><th scope="col" class="support-name-cell">项目名称</th><th>产品类型</th><th>平台用户</th><th class="support-fixed-actions">操作</th>
+      <th><div class="project-column-heading">开题单号${projectColumnSearch('projectTicketSearch','开题单号',projectTicketSearch)}</div></th><th>合同编号</th><th><div class="project-column-heading">项目编号${projectColumnSearch('projectCodeSearch','项目编号',projectCodeSearch)}</div></th><th scope="col" class="support-auth-cell">${supportAuthorizationHeading()}</th><th scope="col" class="support-name-cell">项目名称</th><th>产品类型</th><th>平台用户</th><th class="support-fixed-actions">操作</th>
     </tr></thead><tbody>${list.map(row).join('')||`<tr><td colspan="8" class="empty-cell">${emptyState(all.length?'未找到匹配的项目':'暂无支持项目',all.length?'试试其他项目名称或编号。':'当前账号还没有负责的项目。')}</td></tr>`}</tbody></table></div></div>
     <div class="support-pagination"><span>共有 ${matched.length} 条，每页 ${supportPageSize} 条</span><button type="button" class="support-page-button support-page-arrow" data-support-list-page="${supportListPage-1}" ${supportListPage<=1?'disabled':''} aria-label="上一页">‹</button>${pageButtons}<button type="button" class="support-page-button support-page-arrow" data-support-list-page="${supportListPage+1}" ${supportListPage>=pageCount?'disabled':''} aria-label="下一页">›</button><label class="support-page-size"><select id="supportPageSize" aria-label="每页显示条数">${[10,20,50].map(n=>`<option value="${n}" ${n===supportPageSize?'selected':''}>${n} 条/页</option>`).join('')}</select></label></div>
   </section></div>`;
@@ -1804,11 +1845,15 @@ function groupInvitationRole(g) {
 }
 function mySpaces() {
   const me=currentUserId();
-  if(isProjectSupportViewer())return groups.filter(g=>!(g.exitedUserIds||[]).includes(me)&&groupVisibleProjects(g).length>0);
+  if(isProjectSupportViewer()){
+    const technical=isTechnicalSupportViewer();
+    return groups.filter(g=>!(g.exitedUserIds||[]).includes(me)&&(technical&&(g.ownerId===me||g.supportInvitations?.some(m=>m.id===me))||groupVisibleProjects(g).length>0));
+  }
   return groups.filter(g=>(g.ownerId||'owner-1')===me||g.members.some(m=>m.id===me));
 }
 function renderSpaces() {
-  const me=currentUserId(),all=mySpaces(),joined=all.filter(g=>g.ownerId!==me),owned=all.filter(g=>g.ownerId===me),ownTab=!isProjectSupportViewer()&&spaceTab==='owned';
+  const me=currentUserId(),all=mySpaces(),joined=all.filter(g=>g.ownerId!==me),owned=all.filter(g=>g.ownerId===me),showOwned=canCreateGroups(),ownTab=showOwned&&spaceTab==='owned';
+  const pageTitle=isProjectSupportViewer()?'受邀课题组':'课题组管理';
   const q=search.trim().toLowerCase(),list=(ownTab?owned:joined).filter(g=>{
     const text=ownTab?g.name:`${g.name} ${person(g.ownerId).account} ${person(g.ownerId).name} ${groupVisibleProjects(g).map(p=>p.name).join(' ')}`;
     return text.toLowerCase().includes(q);
@@ -1820,9 +1865,9 @@ function renderSpaces() {
       :`<button class="btn quiet small text-primary" data-add-group-roster="${safe(g.id)}">添加成员</button>`):'';
     return `<tr data-group-row="${safe(g.id)}"><td><span class="group-name-text">${safe(g.name)}</span></td>${ownTab?'':`<td>${safe(person(g.ownerId).account)}</td><td><span class="role-pill ${groupInvitationRole(g)}" data-group-identity="${safe(g.id)}">${groupRoleNames[groupInvitationRole(g)]}</span></td><td class="group-project-names-cell">${groupProjectNames(g,linkedProjects)}</td>`}<td class="space-member-column">${memberRoster(g,3,!ownTab)}</td><td class="date-cell">${safe((ownTab?g.createdAt:g.invitedAt)||'—')}</td><td><div class="table-actions group-actions"><button class="btn ${canAuthorizeGroupProjects(g)?'primary':'quiet'} small" data-project-authorization="${safe(g.id)}">${groupProjectActionLabel(g)}</button>${memberActions}${groupDeleteButton(g)}${canExitGroup(g)?`<button class="btn quiet small danger" data-exit-group="${safe(g.id)}">退出课题组</button>`:''}</div></td></tr>`;
   };
-  return `<div class="page" data-screen-label="课题组管理">${heading('课题组管理','先创建课题组和成员，再通过项目授权查看项目、设置参与成员及权限。',ownTab&&canCreateGroups()?'<button class="btn primary" data-create-group>创建课题组</button>':'')}
-  <div class="team-management-tabs" role="tablist"><button role="tab" data-space-tab="joined" class="${!ownTab?'active':''}" aria-selected="${!ownTab}">受邀加入<span class="tab-count">${joined.length}</span></button>${!isProjectSupportViewer()?`<button role="tab" data-space-tab="owned" class="${ownTab?'active':''}" aria-selected="${ownTab}">我创建的<span class="tab-count">${owned.length}</span></button>`:''}</div>
-  <section class="surface"><div class="surface-top"><h2 class="surface-title">${ownTab?'我创建的课题组':'受邀加入的课题组'}</h2></div><div class="toolbar">${searchField('spaceSearch',ownTab?'搜索课题组名称':'搜索课题组、创建者或项目名称')}</div><div class="table-shell space-table ${ownTab?'owned-space-table':'joined-space-table'}"><div class="table-scroll"><table><thead><tr><th>课题组</th>${ownTab?'':'<th>创建者</th><th>我的身份</th><th>项目名称</th>'}<th class="space-member-column">${ownTab?'成员名单':'课题组成员名单'}</th><th class="date-cell">${ownTab?'创建时间':'加入时间'}</th><th>操作</th></tr></thead><tbody>${list.map(row).join('')||`<tr><td colspan="${ownTab?4:7}" class="empty-cell">${emptyState('暂无课题组','创建课题组或等待邀请加入。')}</td></tr>`}</tbody></table></div></div>${tableFooter(list.length,'个课题组')}</section>${pageFoot(ownTab?'通过「授权项目」查看项目及管理成员的项目权限。':'加入课题组后，可通过「授权项目」单独授予项目权限。')}</div>`;
+  return `<div class="page" data-screen-label="${pageTitle}">${heading(pageTitle,isProjectSupportViewer()?(showOwned?'查看受邀加入和自己创建的课题组。':'查看受邀加入的课题组。'):'先创建课题组和成员，再通过项目授权查看项目、设置参与成员及权限。',ownTab&&canCreateGroups()?'<button class="btn primary" data-create-group>创建课题组</button>':'')}
+  <div class="team-management-tabs" role="tablist"><button role="tab" data-space-tab="joined" class="${!ownTab?'active':''}" aria-selected="${!ownTab}">受邀加入<span class="tab-count">${joined.length}</span></button>${showOwned?`<button role="tab" data-space-tab="owned" class="${ownTab?'active':''}" aria-selected="${ownTab}">我创建的<span class="tab-count">${owned.length}</span></button>`:''}</div>
+  <section class="surface"><div class="surface-top"><h2 class="surface-title">${ownTab?'我创建的课题组':'受邀加入的课题组'}</h2></div><div class="toolbar">${searchField('spaceSearch',ownTab?'搜索课题组名称':'搜索课题组、创建者或项目名称')}</div><div class="table-shell space-table ${ownTab?'owned-space-table':'joined-space-table'}"><div class="table-scroll"><table><thead><tr><th>课题组</th>${ownTab?'':'<th>创建者</th><th>我的身份</th><th>项目名称</th>'}<th class="space-member-column">${ownTab?'成员名单':'课题组成员名单'}</th><th class="date-cell">${ownTab?'创建时间':'加入时间'}</th><th>操作</th></tr></thead><tbody>${list.map(row).join('')||`<tr><td colspan="${ownTab?4:7}" class="empty-cell">${emptyState('暂无课题组','创建课题组或等待邀请加入。')}</td></tr>`}</tbody></table></div></div>${tableFooter(list.length,'个课题组')}</section>${pageFoot(isProjectSupportViewer()?'可通过「查看项目」查看当前账号在课题组内可访问的项目。':ownTab?'通过「授权项目」查看项目及管理成员的项目权限。':'加入课题组后，可通过「授权项目」单独授予项目权限。')}</div>`;
 }
 
 function openProjectAuthorization(id) {
@@ -1881,7 +1926,7 @@ function renderMemberDirectory() {
 }
 function renderDetail() {
   const p=project();
-  return `<div class="page project-detail-page" data-screen-label="项目详情"><button class="back-link" data-back-project-list>${icon('back')}返回${detailOrigin.page==='support-projects'?supportPageTitle:detailOrigin.page==='spaces'?'课题组管理':{mine:'课题组项目',received:'课题组项目',shared:'课题组项目',collab:'协作项目'}[detailOrigin.listTab]+'列表'}</button>
+  return `<div class="page project-detail-page" data-screen-label="项目详情"><button class="back-link" data-back-project-list>${icon('back')}返回${detailOrigin.page==='support-projects'?supportPageTitle:detailOrigin.page==='spaces'?(isProjectSupportViewer()?'受邀课题组':'课题组管理'):{mine:'课题组项目',received:'课题组项目',shared:'课题组项目',collab:'协作项目'}[detailOrigin.listTab]+'列表'}</button>
     <section class="reference-detail-summary"><div class="reference-detail-title"><span class="detail-project-icon">${icon(p.type==='云图汇'?'chart':'folder')}</span><div><h1>${safe(p.name)}</h1><span class="reference-detail-status">状态：${safe(p.status)}</span></div></div>
     <dl><dt>开题单号</dt><dd><span class="ticket-cell"><span class="ticket-link">${safe(p.ticket)}</span><button class="copy-ticket" data-copy-ticket="${p.id}" aria-label="复制开题单号 ${safe(p.ticket)}">${icon('copy')}</button></span></dd></dl><dl><dt>合同号</dt><dd>${safe(p.contract)}</dd></dl><dl><dt>云平台项目编号</dt><dd>${safe(p.code)}</dd></dl><div class="detail-project-actions"><button class="btn primary detail-result-button" data-show-result>查看结果</button>${projectSupportAction(p)}</div></section>
     ${renderProjectSupport(p)}
@@ -1906,12 +1951,14 @@ function render() {
     const p=project();
     if(!visibleProjects().some(item=>item.id===p.id)){page=support?'support-projects':'spaces';}
     else {
-      const backLabel=detailOrigin.analysisDirect?(detailOrigin.page==='support-projects'?`返回${supportPageTitle}`:detailOrigin.collabReturn?'返回项目协作':'返回课题组管理'):'返回项目详情';
+      const backLabel=detailOrigin.analysisDirect?(detailOrigin.page==='support-projects'?`返回${supportPageTitle}`:detailOrigin.collabReturn?'返回项目协作':support?'返回受邀课题组':'返回课题组管理'):'返回项目详情';
       const uid=currentUserId(),viewer=person(uid),supportView=isProjectSupportViewer(),assignedSupport=assignedProjectSupportPeople(p).filter(user=>user.supportType==='technical');
       const participants=[...authorizedProjectMembers(p).map(member=>({...person(member.id),id:member.id,projectRole:member.role})),...assignedSupport.map(user=>({...user,projectRole:'support'}))];
       const role=viewer.supportType==='technical'?'support':viewer.supportType?'aftersales':projectAccessRole(p);
       const normalAccess=detailOrigin.listTab!=='shared'&&!supportView;
-      AnalysisResult.mount({project:p,viewer:{...viewer,id:uid,projectRole:role},participants,isSupportMember:id=>projectSupportPeople.some(user=>user.id===id&&user.supportType==='technical'),onlyOwnRecords:supportView,getMemberRemark:id=>memberRemark(person(id)),canRenameRecords:normalAccess&&['owner','admin','member'].includes(role),canSubmit:normalAccess&&['owner','admin','member'].includes(role),canManageRecords:normalAccess&&canManageProject(p),onViewerChange:switchAnalysisViewer,onBack:backFromAnalysis,backLabel});
+      const technicalSupport=role==='support';
+      const recordAccount=technicalSupport?(hasSupportAssignment(p,uid)?'customer':'support'):undefined;
+      AnalysisResult.mount({project:p,viewer:{...viewer,id:uid,projectRole:role},participants,isSupportMember:id=>projectSupportPeople.some(user=>user.id===id&&user.supportType==='technical'),onlyOwnRecords:supportView,recordAccount,getMemberRemark:id=>memberRemark(person(id)),canRenameRecords:normalAccess&&['owner','admin','member'].includes(role),canSubmit:technicalSupport||(normalAccess&&['owner','admin','member'].includes(role)),canManageRecords:normalAccess&&canManageProject(p),onViewerChange:switchAnalysisViewer,onBack:backFromAnalysis,backLabel});
       return;
     }
   }
@@ -1929,10 +1976,13 @@ function render() {
   const labels={team:'成员管理',groups:'课题组管理',spaces:support?'受邀课题组':'课题组管理','support-projects':supportPageTitle,detail:'项目详情'};
   const navPage=page==='detail'?(detailOrigin.page==='support-projects'?'support-projects':'spaces'):page;
   const nested=['projects','team','groups','spaces','support-projects'].includes(navPage);
-  document.getElementById('crumb').innerHTML=`${support?'项目管理':'工作课题组'} <span>/</span> <strong>${labels[navPage]||'课题组管理'}</strong>`;
+  document.getElementById('crumb').innerHTML=`${support?(navPage==='spaces'?'项目列表':'项目管理'):'工作课题组'} <span>/</span> <strong>${labels[navPage]||'课题组管理'}</strong>`;
   document.querySelectorAll('[data-nav]').forEach(n=>{const active=n.dataset.nav===(navPage==='groups'?'team':navPage);n.classList.toggle('active',active);if(n.closest('.side-nav')){if(active)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');}});
   const menu=document.getElementById('projectSubnav'),menuButton=document.querySelector('[data-project-menu]');
-  menu.hidden=!projectMenuOpen;menuButton.setAttribute('aria-expanded',String(projectMenuOpen));menuButton.classList.toggle('directory-active',nested);
+  menu.hidden=!projectMenuOpen;menuButton.setAttribute('aria-expanded',String(projectMenuOpen));menuButton.classList.toggle('directory-active',nested&&(!support||navPage==='support-projects'));
+  const supportListMenu=document.querySelector('[data-support-list-menu]');
+  document.getElementById('supportListSubnav').hidden=!supportListMenuOpen;
+  supportListMenu.setAttribute('aria-expanded',String(supportListMenuOpen));supportListMenu.classList.toggle('directory-active',support&&navPage==='spaces');
   document.getElementById('navProjectCount').textContent=mySpaces().length;
   if(page==='support-projects')positionProjectSearch();
   const selectAll=main.querySelector('[data-select-all-projects]');
@@ -2709,6 +2759,7 @@ function confirmCollab() {
 
 main.addEventListener('click', e => {
   const a=e.target.closest('button'); if(!a||a.disabled) return;
+  if(a.hasAttribute('data-support-auth-help')){a.setAttribute('aria-expanded',String(a.getAttribute('aria-expanded')!=='true'));return;}
   if(a.dataset.supportProjectAnalysis)return openSupportProject(a.dataset.supportProjectAnalysis,true);
   if(a.dataset.supportProjectDetail)return openSupportProject(a.dataset.supportProjectDetail);
   if(a.dataset.supportListPage){supportListPage=Number(a.dataset.supportListPage);return render();}
@@ -2753,7 +2804,7 @@ main.addEventListener('click', e => {
   if(a.dataset.manageRecord){const r=collabRecords.find(x=>x.id===a.dataset.manageRecord);if(!r) return;return openCollab(r.groupId||groups.find(g=>g.name===r.groupName)?.id,[r.projectId],r.id);}
   if(a.dataset.shareProject)return openShare(a.dataset.shareProject);
 });
-document.querySelector('.sidebar').addEventListener('click',e=>{const menu=e.target.closest('[data-project-menu]');if(menu){projectMenuOpen=!projectMenuOpen;document.getElementById('projectSubnav').hidden=!projectMenuOpen;menu.setAttribute('aria-expanded',String(projectMenuOpen));return;}const a=e.target.closest('[data-nav],.brand');if(a){e.preventDefault();if(a.disabled||a.getAttribute('aria-disabled')==='true')return;navigate(a.dataset.nav||'projects');}});
+document.querySelector('.sidebar').addEventListener('click',e=>{const menu=e.target.closest('[data-project-menu],[data-support-list-menu]');if(menu){const supportList=menu.hasAttribute('data-support-list-menu');const open=supportList?(supportListMenuOpen=!supportListMenuOpen):(projectMenuOpen=!projectMenuOpen);document.getElementById(menu.getAttribute('aria-controls')).hidden=!open;menu.setAttribute('aria-expanded',String(open));return;}const a=e.target.closest('[data-nav],.brand');if(a){e.preventDefault();if(a.disabled||a.getAttribute('aria-disabled')==='true')return;navigate(a.dataset.nav||'projects');}});
 main.addEventListener('input',e=>{
   if(['projectTicketSearch','projectCodeSearch'].includes(e.target.id)){
     const id=e.target.id,pos=e.target.selectionStart,scroll=main.querySelector('.table-scroll')?.scrollLeft||0;
@@ -2801,7 +2852,7 @@ modalRoot.addEventListener('click',e=>{
   if(a.hasAttribute('data-toggle-member-lookup')){modal.lookupOpen=!modal.lookupOpen;return drawMemberLookupOptions();}
   if(a.dataset.pickMemberLookup){const u=platformAccounts.find(u=>u.id===a.dataset.pickMemberLookup);if(!u)return;const input=document.getElementById(memberFieldIds[modal.lookupKey]);input.value=memberLookupValue(u,modal.lookupKey);modal.lookupOpen=false;updateMemberLookup(input);return input.focus();}
   if(a.dataset.collabMemberPage&&modal.type==='collab'){const d=collabProjectDraft(modal,a.dataset.collabTarget);d.page=Number(a.dataset.collabMemberPage);return showCollabModal();}
-  if(!canManage()&&!(canManageGroups()&&['group-create','group-delete','group-members','group-roles','add','directory-add'].includes(modal.type)))return closeModal();
+  if(!canManage()&&!(modal.type==='group-create'&&canCreateGroups())&&!(canManageGroups()&&['group-delete','group-members','group-roles','add','directory-add'].includes(modal.type)))return closeModal();
   if(a.dataset.removeGroupMember)return stageGroupMemberRemoval(a.dataset.removeGroupMember);
   if(a.hasAttribute('data-confirm-delete-group'))return confirmGroupDelete();
   if(a.hasAttribute('data-save-group-members'))return saveGroupMembers();
@@ -2839,7 +2890,7 @@ modalRoot.addEventListener('click',e=>{
     project().members=project().members.filter(x=>x.id!==modal.id);syncRecords(project().id);saveAll();closeModal();render();return notify('成员已从项目中移除');
   }
 });
-modalRoot.addEventListener('submit',e=>{e.preventDefault();if(!canManage()&&!(canManageGroups()&&['memberAddForm','groupForm'].includes(e.target.id)))return;if(e.target.id==='folderForm')confirmFolder();else if(e.target.id==='shareForm')addShareUser();else if(e.target.id==='memberAliasForm')saveMemberAlias();else if(e.target.id==='managerMemberAddForm')confirmManagerMemberAdd();else if(e.target.id==='memberAddForm')submitMemberAdd();else if(e.target.id==='groupForm')confirmGroupCreate();});
+modalRoot.addEventListener('submit',e=>{e.preventDefault();if(!canManage()&&!(e.target.id==='groupForm'&&canCreateGroups())&&!(canManageGroups()&&e.target.id==='memberAddForm'))return;if(e.target.id==='folderForm')confirmFolder();else if(e.target.id==='shareForm')addShareUser();else if(e.target.id==='memberAliasForm')saveMemberAlias();else if(e.target.id==='managerMemberAddForm')confirmManagerMemberAdd();else if(e.target.id==='memberAddForm')submitMemberAdd();else if(e.target.id==='groupForm')confirmGroupCreate();});
 modalRoot.addEventListener('input',e=>{
   if(!modal)return;
   e.target.closest('.field')?.classList.remove('invalid');
@@ -2859,7 +2910,7 @@ modalRoot.addEventListener('change',e=>{
   if(!modal)return;
   if(modal.type==='collab'&&e.target.dataset.collabProject){const id=e.target.dataset.collabProject;if(!collabProjectSource(modal).some(p=>p.id===id))return;modal.selectedProjectIds=e.target.checked?[...new Set([...modal.selectedProjectIds,id])]:modal.selectedProjectIds.filter(x=>x!==id);return showCollabModal();}
   if(modal.type==='collab'&&e.target.hasAttribute('data-select-all-collab-projects')){const q=accountValue(modal.projectQuery),ids=collabProjectSource(modal).filter(p=>`${p.name} ${p.contract||''} ${p.code} ${p.ticket}`.toLowerCase().includes(q)).map(p=>p.id);modal.selectedProjectIds=e.target.checked?[...new Set([...modal.selectedProjectIds,...ids])]:modal.selectedProjectIds.filter(id=>!ids.includes(id));return showCollabModal();}
-  if(modal.readOnly||(!canManage()&&!canManageGroups()))return;
+  if(modal.readOnly||(!canManage()&&!canManageGroups()&&!(modal.type==='group-create'&&canCreateGroups())))return;
   if(e.target.dataset.groupMemberRole&&modal.type==='group-members'){if(groupRoles.includes(e.target.value))modal.roleDrafts[e.target.dataset.groupMemberRole]=e.target.value;return;}
   if(e.target.id==='memberLookupType'){modal.remark=document.getElementById('memberRemark')?.value||'';modal.lookupKey=e.target.value;modal.error='';return showModal();}
   if(e.target.name==='role'&&projectRoles.includes(e.target.value)){modal.selectedRole=e.target.value;return;}
@@ -2899,10 +2950,11 @@ modalRoot.addEventListener('change',e=>{
   if(e.target.dataset.collabMember){const id=e.target.dataset.collabMember,pid=e.target.dataset.collabTarget;changeCollabMember(pid,id,e.target.checked);showCollabModal();modalRoot.querySelector(`[data-collab-project-members="${pid}"] [data-collab-member="${id}"]`)?.focus({preventScroll:true});return;}
   if(e.target.dataset.groupRole){const m=modal.members.find(x=>x.id===e.target.dataset.groupRole);if(m&&!isSupportPerson(m))m.role=e.target.value;}
 });
-document.addEventListener('click',e=>{if(modal?.lookupOpen&&!e.target.closest('.member-lookup-control,.member-lookup-options')){modal.lookupOpen=false;drawMemberLookupOptions();}if(openProjectSearch&&!e.target.closest('.project-search-control'))closeProjectSearch();});
+document.addEventListener('click',e=>{if(!e.target.closest('.support-auth-heading'))main.querySelector('[data-support-auth-help][aria-expanded="true"]')?.setAttribute('aria-expanded','false');if(modal?.lookupOpen&&!e.target.closest('.member-lookup-control,.member-lookup-options')){modal.lookupOpen=false;drawMemberLookupOptions();}if(openProjectSearch&&!e.target.closest('.project-search-control'))closeProjectSearch();});
 window.addEventListener('resize',positionProjectSearch);
 document.addEventListener('scroll',positionProjectSearch,true);
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')main.querySelector('[data-support-auth-help][aria-expanded="true"]')?.setAttribute('aria-expanded','false');
   if(openProjectSearch&&['Escape','Enter'].includes(e.key)&&modalRoot.hidden){const id=openProjectSearch;closeProjectSearch();main.querySelector(`[data-project-search="${id}"]`)?.focus({preventScroll:true});if(e.key==='Escape')return;}
   if(e.key==='Escape'&&!modalRoot.hidden){if(!confirmRoot.hidden){closeConfirmation();document.getElementById('account')?.focus();}else dismissModal();}
   if(e.key==='Tab'&&!modalRoot.hidden){const els=[...modalRoot.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href]')].filter(el=>el.offsetParent!==null);const first=els[0],last=els.at(-1);if(!first)return;if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}

@@ -42,7 +42,12 @@ window.AnalysisResult = (() => {
   const failedMessage = '[1] "run script with conf." [1] "----Workflow: data filter ==> plot heatmapbody ==> add annotation ==> add legend ==> table created----"';
   const viewerRoleLabels = {owner:'项目拥有者',...identityLabels};
   let root, context, records=[], counters={}, collaborationDemoVersion=0, query='', onlyMine=false, status='success', section='info', panelOpen=true, collapsed=new Set(['mfa','o2pls','kegg','diff','correlation']), toastTimer, lastFocus;
-  const storageKey = () => `personalbio-analysis-records-v1:${context.project.id}`;
+  const pendingCompletions = new Set();
+  const personalRecordStore = () => context.recordAccount==='support';
+  const recordAccountLabel = () => personalRecordStore()?'技术支持账户':context.recordAccount==='customer'?'客户账户':'';
+  const storageKey = () => personalRecordStore()
+    ?`personalbio-analysis-support-records-v1:${encodeURIComponent(context.project.id)}:${encodeURIComponent(context.viewer.id)}`
+    :`personalbio-analysis-records-v1:${context.project.id}`;
   const currentUser = () => context.viewer;
   const mine = record => record.submitterId === currentUser().id;
   const isTechnicalSupport = user => !!user&&user.supportType!=='aftersales'&&(user.projectRole==='support'||user.supportType==='technical'||context.isSupportMember?.(user.id)===true);
@@ -52,7 +57,7 @@ window.AnalysisResult = (() => {
   // 课题组管理员仍需具备项目管理权限才能删除他人的分析记录。
   const canDeleteAny = () => !ownRecordsOnly()&&context.canManageRecords===true;
   const canDeleteRecord = record => canDisplayRecord(record)&&record.status!=='running'&&(canDeleteAny()||context.canSubmit&&mine(record));
-  const canRenameRecord = record => canDisplayRecord(record)&&!['running','failed'].includes(record.status)&&(context.canRenameRecords===true||(mine(record)&&context.canSubmit));
+  const canRenameRecord = record => !isTechnicalSupport(currentUser())&&canDisplayRecord(record)&&!['running','failed'].includes(record.status)&&(context.canRenameRecords===true||(mine(record)&&context.canSubmit));
   const submitterIdentity = user => isTechnicalSupport(user)?'support':user&&user.supportType!=='aftersales'&&Object.hasOwn(identityLabels,user.projectRole)?user.projectRole:'';
   const recordIdentity = record => {
     if(record.submitterIdentity==='support'||isTechnicalSupport(context.participants.find(user=>user.id===record.submitterId)))return 'support';
@@ -182,8 +187,9 @@ window.AnalysisResult = (() => {
     try {
       const saved=JSON.parse(localStorage.getItem(storageKey()));
       if(!saved||!Array.isArray(saved.records)||!saved.records.every(r=>r.id&&r.submitterId&&r.createdAt&&methodFor(r.methodId).id===r.methodId))throw new Error('no saved records');
-      records=saved.records.map(r=>{
-        const record=r.status==='running'&&!String(r.id).startsWith('seed-running-')?{...r,status:'success'}:{...r};
+      const personal=personalRecordStore();
+      records=saved.records.filter(r=>!personal||mine(r)).map(r=>{
+        const record=r.status==='running'&&!String(r.id).startsWith('seed-running-')&&!pendingCompletions.has(r.id)?{...r,status:'success'}:{...r};
         if(r.status==='failed')record.errorMessage=record.errorMessage||failedMessage;
         record.submitterRemark=recordRemark(record);
         if(!record.submitterIdentity||record.submitterIdentity==='historical'||record.submitterIdentitySource==='current'){
@@ -192,9 +198,14 @@ window.AnalysisResult = (() => {
         }
         return record;
       });
-      counters=saved.counters||{};collaborationDemoVersion=Number(saved.collaborationDemoVersion)||0;upgradeCollaborationExamples();upgradeRunningExamples();upgradeFailedExamples();upgradeFourRoleExamples();save();
+      counters=saved.counters||{};collaborationDemoVersion=Number(saved.collaborationDemoVersion)||0;
+      if(!personal){upgradeCollaborationExamples();upgradeRunningExamples();upgradeFailedExamples();upgradeFourRoleExamples();}
+      save();
     }
-    catch { seed(); }
+    catch {
+      if(personalRecordStore()){records=[];counters={};collaborationDemoVersion=0;}
+      else seed();
+    }
   }
   const searchText = value => String(value??'').normalize('NFKC').toLowerCase();
   const compactSearchText = value => searchText(value).replace(/[^\p{L}\p{N}]/gu,'');
@@ -240,7 +251,7 @@ window.AnalysisResult = (() => {
       const categoryMethods=methods.filter(m=>m.category===category&&list.some(r=>r.methodId===m.id));
       if(!categoryMethods.length)return '';
       return `<section class="ar-category"><div class="ar-category-title">${category}<span>${list.filter(r=>categoryMethods.some(m=>m.id===r.methodId)).length}</span></div>${categoryMethods.map(m=>{const items=list.filter(r=>r.methodId===m.id),closed=collapsed.has(m.id);return `<div class="ar-method"><button class="ar-method-toggle" data-ar-method="${m.id}" aria-expanded="${!closed}">${m.label}<span class="ar-method-count">${items.length} 条 · ${new Set(items.map(r=>r.submitterId)).size} 人</span>${svg(closed?'chevron':'up')}</button>${closed?'':items.map(recordRow).join('')}</div>`;}).join('')}</section>`;
-    }).join(''):`<div class="ar-empty">${svg('search')}<strong>${query?'没有找到匹配的记录':onlyMine?'暂无你提交的记录':`暂无${statusLabels[status]}记录`}</strong><span>${query?'试试其他分析名称、提交人或用户名':ownRecordsOnly()?'当前身份仅可查看本人提交的记录':onlyMine?'切换到全部记录可查看其他人的分析记录':'提交分析后，可在这里查看进度'}</span>${query?'<br><button class="ar-button quiet" data-ar-clear>清除搜索</button>':''}</div>`;
+    }).join(''):`<div class="ar-empty">${svg('search')}<strong>${query?'没有找到匹配的记录':onlyMine?'暂无你提交的记录':`暂无${statusLabels[status]}记录`}</strong><span>${query?'试试其他分析名称、提交人或用户名':personalRecordStore()?'提交分析后，记录会保存到你的技术支持账户':ownRecordsOnly()?'当前身份仅可查看本人提交的记录':onlyMine?'切换到全部记录可查看其他人的分析记录':'提交分析后，可在这里查看进度'}</span>${query?'<br><button class="ar-button quiet" data-ar-clear>清除搜索</button>':''}</div>`;
   }
   function projectInfo() {
     const p=context.project;
@@ -255,9 +266,9 @@ window.AnalysisResult = (() => {
     const content=root.querySelector('#arContent');
     if(section==='info'){content.innerHTML=projectInfo();return;}
     const method=methodFor(section);
-    content.innerHTML=context.canSubmit?`<section class="ar-analysis-view"><h2>${method.label}</h2><p>选择分组方案并提交分析，记录会显示提交人和提交时间。</p><form id="arAnalysisForm" class="ar-config-form"><label class="ar-field"><span class="ar-field-label">分析方法</span><select class="ar-input" id="arMethodInput" name="methodId">${methods.map(m=>`<option value="${m.id}" ${m.id===method.id?'selected':''}>${m.label}</option>`).join('')}</select></label><label class="ar-field"><span class="ar-field-label">分组方案</span><select class="ar-input" id="arGroupInput" name="group"><option value="Treat1">Treat1</option><option value="Treat2">Treat2</option><option value="Control">Control</option></select></label><label class="ar-field"><span class="ar-field-label">分析名称 <small>选填</small></span><input class="ar-input" id="arNameInput" name="name" maxlength="80" autocomplete="off" placeholder="${esc(generatedName(method.id,'Treat1',(counters[`${method.id}:Treat1`]||0)+1))}"><span class="ar-field-hint" id="arAutoName">留空自动命名：${esc(generatedName(method.id,'Treat1',(counters[`${method.id}:Treat1`]||0)+1))}</span></label><label class="ar-field"><span class="ar-field-label">提交人</span><input class="ar-input" value="${esc(currentUser().name)}（${esc(currentUser().account)}） · ${esc(currentUser().remark||identityLabels[submitterIdentity(currentUser())]||'')}" readonly></label><div class="ar-form-actions"><button type="submit" class="ar-button primary" ${context.canSubmit?'':'disabled'}>${svg('plus')}提交分析</button><button type="button" class="ar-button" data-ar-show-records>查看分析记录</button></div>${context.canSubmit?'':'<span class="ar-field-hint">当前账号可查看此项目的分析结果。</span>'}</form></section>`:`<section class="ar-analysis-view"><h2>${method.label}</h2><div class="ar-readonly-notice">${ownRecordsOnly()?'技术支持仅可查看自己提交的分析记录。':'当前项目访问者仅可查看分析结果，不能提交、修改或删除分析记录。'}</div><div class="ar-form-actions"><button type="button" class="ar-button" data-ar-show-records>查看分析记录</button></div></section>`;
+    content.innerHTML=context.canSubmit?`<section class="ar-analysis-view"><h2>${method.label}</h2><p>选择分组方案并提交分析。${recordAccountLabel()?`本次记录将保存到${recordAccountLabel()}。`:'记录会显示提交人和提交时间。'}</p><form id="arAnalysisForm" class="ar-config-form"><label class="ar-field"><span class="ar-field-label">分析方法</span><select class="ar-input" id="arMethodInput" name="methodId">${methods.map(m=>`<option value="${m.id}" ${m.id===method.id?'selected':''}>${m.label}</option>`).join('')}</select></label><label class="ar-field"><span class="ar-field-label">分组方案</span><select class="ar-input" id="arGroupInput" name="group"><option value="Treat1">Treat1</option><option value="Treat2">Treat2</option><option value="Control">Control</option></select></label><label class="ar-field"><span class="ar-field-label">分析名称 <small>选填</small></span><input class="ar-input" id="arNameInput" name="name" maxlength="80" autocomplete="off" placeholder="${esc(generatedName(method.id,'Treat1',(counters[`${method.id}:Treat1`]||0)+1))}"><span class="ar-field-hint" id="arAutoName">留空自动命名：${esc(generatedName(method.id,'Treat1',(counters[`${method.id}:Treat1`]||0)+1))}</span></label><label class="ar-field"><span class="ar-field-label">提交人</span><input class="ar-input" value="${esc(currentUser().name)}（${esc(currentUser().account)}） · ${esc(currentUser().remark||identityLabels[submitterIdentity(currentUser())]||'')}" readonly></label><div class="ar-form-actions"><button type="submit" class="ar-button primary" ${context.canSubmit?'':'disabled'}>${svg('plus')}提交分析</button><button type="button" class="ar-button" data-ar-show-records>查看分析记录</button></div>${context.canSubmit?'':'<span class="ar-field-hint">当前账号可查看此项目的分析结果。</span>'}</form></section>`:`<section class="ar-analysis-view"><h2>${method.label}</h2><div class="ar-readonly-notice">${ownRecordsOnly()?'当前仅可查看此账户中由你提交的分析记录。':'当前项目访问者仅可查看分析结果，不能提交、修改或删除分析记录。'}</div><div class="ar-form-actions"><button type="button" class="ar-button" data-ar-show-records>查看分析记录</button></div></section>`;
   }
-  function toast(message) { const el=root.querySelector('#arToast');el.textContent=message;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true;},2600); }
+  function toast(message) { const el=root?.querySelector('#arToast');if(!el)return;el.textContent=message;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true;},2600); }
   function closeDialog() { const dialog=root.querySelector('#arDialog');if(dialog.open)dialog.close();if(lastFocus?.isConnected)lastFocus.focus(); }
   function dialog(title,body,footer) {
     const el=root.querySelector('#arDialog');lastFocus=document.activeElement;
@@ -276,29 +287,50 @@ window.AnalysisResult = (() => {
   }
   function deleteRecord(id) {
     const r=records.find(r=>r.id===id);if(!canDeleteRecord(r))return;
-    dialog('删除分析记录',`<p>确认删除“${esc(r.name)}”？</p><p>提交人：${esc(r.submitterName)} ${roleTag(r)}</p><p class="ar-field-hint">确认后，将从本项目的分析记录中删除这一条运行记录。</p>`,`<button class="ar-button" data-ar-dialog-close>取消</button><button class="ar-button danger" data-ar-confirm-delete="${esc(id)}">确认删除</button>`);
+    dialog('删除分析记录',`<p>确认删除“${esc(r.name)}”？</p><p>提交人：${esc(r.submitterName)} ${roleTag(r)}</p><p class="ar-field-hint">确认后，将从${recordAccountLabel()||'本项目'}的分析记录中删除这一条运行记录。</p>`,`<button class="ar-button" data-ar-dialog-close>取消</button><button class="ar-button danger" data-ar-confirm-delete="${esc(id)}">确认删除</button>`);
   }
   function updateAutoName() {
     const methodId=root.querySelector('#arMethodInput').value,group=root.querySelector('#arGroupInput').value;
     const name=generatedName(methodId,group,(counters[`${methodId}:${group}`]||0)+1);
     root.querySelector('#arNameInput').placeholder=name;root.querySelector('#arAutoName').textContent=`留空自动命名：${name}`;
   }
+  function completeAnalysis(id,methodId,key,viewerId) {
+    pendingCompletions.delete(id);
+    if(!context||storageKey()!==key){
+      try{
+        const saved=JSON.parse(localStorage.getItem(key));
+        const record=saved?.records?.find(item=>item.id===id&&item.submitterId===viewerId);
+        if(record?.status!=='running')return;
+        record.status='success';
+        localStorage.setItem(key,JSON.stringify(saved));
+      }catch{}
+      return;
+    }
+    const record=records.find(item=>item.id===id&&item.submitterId===viewerId);
+    if(record?.status!=='running')return;
+    record.status='success';save();
+    if(!canDisplayRecord(record))return;
+    if(currentUser().id===viewerId&&status==='running'){status='success';collapsed.delete(methodId);}
+    renderRecords();
+    if(currentUser().id===viewerId)toast('示例分析已完成');
+  }
   function submitAnalysis(form) {
     if(!context.canSubmit)return;
     const data=new FormData(form),methodId=data.get('methodId'),group=data.get('group'),sequence=nextSequence(methodId,group),author=currentUser();
     const r={id:`AN-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,methodId,group,sequence,name:String(data.get('name')||'').trim()||generatedName(methodId,group,sequence),...submitterSnapshot(author),createdAt:new Date().toISOString(),status:'running',progress:0};
+    const key=storageKey();
+    pendingCompletions.add(r.id);
     records.push(r);save();status='running';panelOpen=true;query='';root.querySelector('#arRecordSearch').value='';collapsed.delete(methodId);renderRecords();form.reset();updateAutoName();toast('分析已提交，可在运行中查看');
-    const projectId=context.project.id;
-    setTimeout(()=>{if(context?.project.id!==projectId)return;const record=records.find(item=>item.id===r.id);if(!record)return;record.status='success';save();if(status==='running'){status='success';collapsed.delete(methodId);}renderRecords();toast('示例分析已完成');},1800);
+    setTimeout(()=>completeAnalysis(r.id,methodId,key,author.id),1800);
   }
   function showReport() {
     const list=records.filter(r=>r.status==='success'&&canDisplayRecord(r)&&(!onlyMine||mine(r)));
-    dialog('分析记录汇总',`<p>${ownRecordsOnly()||onlyMine?'我提交的':'当前项目共有'} ${list.length} 条成功记录。</p><p class="ar-field-hint">导出内容包含分析名称、提交人、提交身份、提交时间及分组方案。</p>`,'<button class="ar-button" data-ar-dialog-close>关闭</button><button class="ar-button primary" data-ar-export>导出记录</button>');
+    dialog('分析记录汇总',`<p>${ownRecordsOnly()||onlyMine?'我提交的':'当前项目共有'} ${list.length} 条成功记录。</p><p class="ar-field-hint">${recordAccountLabel()?`记录归属：${recordAccountLabel()}。`:''}导出内容包含分析名称、提交人、提交身份、提交时间及分组方案。</p>`,'<button class="ar-button" data-ar-dialog-close>关闭</button><button class="ar-button primary" data-ar-export>导出记录</button>');
   }
   function exportRecords() {
     const list=records.filter(r=>r.status==='success'&&canDisplayRecord(r)&&(!onlyMine||mine(r))),cell=value=>'"'+String(value).replace(/"/g,'""')+'"';
     const csv='\ufeff'+[['分析名称','分析方法','分组方案','提交人','成员别称','提交身份','用户名','提交时间'],...list.map(r=>[r.name,methodFor(r.methodId).label,r.group,r.submitterName,recordRemark(r),identityLabel(r),r.submitterAccount,dateParts(r.createdAt)])].map(row=>row.map(cell).join(',')).join('\r\n');
-    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`${context.project.code}-分析记录.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);closeDialog();toast('分析记录已导出');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`${context.project.code}${personalRecordStore()?'-技术支持账户':''}-分析记录.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);closeDialog();toast('分析记录已导出');
   }
   function bind() {
     root.addEventListener('click',event=>{
@@ -333,11 +365,11 @@ window.AnalysisResult = (() => {
   }
   function mount(options) {
     if(!root){root=document.createElement('div');root.id='analysisResultRoot';document.body.append(root);bind();}
-    const changed=!context||context.project.id!==options.project.id||context.viewer.id!==options.viewer.id||context.viewer.projectRole!==options.viewer.projectRole||context.onlyOwnRecords!==options.onlyOwnRecords;
+    const changed=!context||context.project.id!==options.project.id||context.viewer.id!==options.viewer.id||context.viewer.projectRole!==options.viewer.projectRole||['recordAccount','onlyOwnRecords','canSubmit','canManageRecords','canRenameRecords'].some(key=>context[key]!==options[key]);
     context=options;root.hidden=false;document.body.classList.add('analysis-result-mode');
     if(!changed&&root.querySelector('.ar-page'))return;
     query='';onlyMine=ownRecordsOnly();status='success';section='info';panelOpen=true;collapsed=new Set(['mfa','o2pls','kegg','diff','correlation']);load();
-    root.innerHTML=`<div class="ar-page" data-screen-label="项目分析结果"><header class="ar-top"><div class="ar-brand"><svg class="ar-brand-mark" viewBox="0 0 56 44" fill="none" aria-hidden="true"><path d="M12 36C-2 36 1 19 13 18 17-1 47 0 48 20 62 24 54 39 43 38H12Z" fill="white"/><path d="m13 28 20-17m-16 23 20-17m-15 21 20-17M12 20l27 10M13 27l23 9" stroke="#424d5b" stroke-width="3"/></svg><div><strong>派森诺基因云</strong><small>GENES CLOUD</small></div></div><nav class="ar-top-nav" aria-label="平台导航"><span>云分析</span><span>云图汇⌄</span><span>云学院</span></nav><div class="ar-top-actions"><button class="ar-top-back" data-ar-back>${svg('back')}${esc(context.backLabel||'返回项目详情')}</button><div class="ar-top-user"><span class="ar-role-label">${esc(viewerRoleLabels[isTechnicalSupport(currentUser())?'support':currentUser().projectRole]||'')}</span><span>${esc(currentUser().name)}</span></div></div></header><div class="ar-layout"><aside class="ar-sidebar" aria-label="分析功能导航"><button class="ar-nav active" data-ar-nav="info">${svg('grid')}<span class="ar-nav-label">项目概况</span></button><button class="ar-nav" disabled>${svg('folder')}<span class="ar-nav-label">数据系统管理</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="diff">${svg('folder')}<span class="ar-nav-label">差异数据</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('document')}<span class="ar-nav-label">一键分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('palette')}<span class="ar-nav-label">图形配色管理</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="kegg">${svg('network')}<span class="ar-nav-label">共有差异与通路分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="correlation">${svg('chart')}<span class="ar-nav-label">相关性分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="coia">${svg('layers')}<span class="ar-nav-label">一致性分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="cca">${svg('chart')}<span class="ar-nav-label">约束排序分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('chart')}<span class="ar-nav-label">机器学习分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('network')}<span class="ar-nav-label">WGCNA分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('network')}<span class="ar-nav-label">MIMOSA2分析</span><span class="ar-chevron">${svg('chevron')}</span></button><span class="ar-side-foot">科研协作 · 结果共享</span></aside><main class="ar-main"><div class="ar-toolbar"><div class="ar-toolbar-left"><span class="ar-breadcrumb">项目概况</span><span class="ar-guide">${svg('document')}方法介绍和绘图指南${svg('chevron')}</span></div><div class="ar-toolbar-right"><div class="ar-statuses">${['queued','running','success','failed'].map(s=>`<button class="ar-status ${s}" data-ar-status="${s}" title="${statusLabels[s]}分析记录" aria-controls="arRecordPanel">${svg(s)}<b>0</b></button>`).join('')}</div><button class="ar-button" data-ar-new ${context.canSubmit?'':'disabled'}>${svg('plus')}新建分析</button><button class="ar-button primary" data-ar-report>生成报告</button></div></div><section class="ar-content" id="arContent"></section><aside class="ar-record-panel" id="arRecordPanel" aria-label="分析记录"><div class="ar-panel-heading"><div class="ar-panel-title"><span id="arRecordTitle">分析记录（成功）</span><span class="ar-panel-count" id="arStatusCount">20</span></div><button class="ar-icon-button" data-ar-panel-close aria-label="关闭分析记录">${svg('close')}</button></div><div class="ar-panel-tools"><label class="ar-search">${svg('search')}<input id="arRecordSearch" type="search" placeholder="模糊搜索分析名称、提交人或用户名" aria-label="搜索分析记录"></label><div class="ar-record-scopes" role="group" aria-label="记录范围" ${ownRecordsOnly()?'hidden':''}><button type="button" class="ar-record-scope active" data-ar-scope="all" aria-pressed="true">全部记录 <b id="arAllCount">0</b></button><button type="button" class="ar-record-scope" data-ar-scope="mine" aria-pressed="false">我提交的 <b id="arMineCount">0</b></button></div><div class="ar-record-own-scope" ${ownRecordsOnly()?'':'hidden'}>${svg('info')}仅展示我提交的记录</div></div><div class="ar-panel-list" id="arRecordList"></div></aside></main></div><dialog class="ar-dialog" id="arDialog" aria-label="分析记录操作"></dialog><div class="ar-toast" id="arToast" role="status" aria-live="polite" hidden></div></div>`;
+    root.innerHTML=`<div class="ar-page" data-screen-label="项目分析结果"><header class="ar-top"><div class="ar-brand"><svg class="ar-brand-mark" viewBox="0 0 56 44" fill="none" aria-hidden="true"><path d="M12 36C-2 36 1 19 13 18 17-1 47 0 48 20 62 24 54 39 43 38H12Z" fill="white"/><path d="m13 28 20-17m-16 23 20-17m-15 21 20-17M12 20l27 10M13 27l23 9" stroke="#424d5b" stroke-width="3"/></svg><div><strong>派森诺基因云</strong><small>GENES CLOUD</small></div></div><nav class="ar-top-nav" aria-label="平台导航"><span>云分析</span><span>云图汇⌄</span><span>云学院</span></nav><div class="ar-top-actions"><button class="ar-top-back" data-ar-back>${svg('back')}${esc(context.backLabel||'返回项目详情')}</button><div class="ar-top-user"><span class="ar-role-label">${esc(viewerRoleLabels[isTechnicalSupport(currentUser())?'support':currentUser().projectRole]||'')}</span><span>${esc(currentUser().name)}</span></div></div></header><div class="ar-layout"><aside class="ar-sidebar" aria-label="分析功能导航"><button class="ar-nav active" data-ar-nav="info">${svg('grid')}<span class="ar-nav-label">项目概况</span></button><button class="ar-nav" disabled>${svg('folder')}<span class="ar-nav-label">数据系统管理</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="diff">${svg('folder')}<span class="ar-nav-label">差异数据</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('document')}<span class="ar-nav-label">一键分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('palette')}<span class="ar-nav-label">图形配色管理</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="kegg">${svg('network')}<span class="ar-nav-label">共有差异与通路分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="correlation">${svg('chart')}<span class="ar-nav-label">相关性分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="coia">${svg('layers')}<span class="ar-nav-label">一致性分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" data-ar-nav="cca">${svg('chart')}<span class="ar-nav-label">约束排序分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('chart')}<span class="ar-nav-label">机器学习分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('network')}<span class="ar-nav-label">WGCNA分析</span><span class="ar-chevron">${svg('chevron')}</span></button><button class="ar-nav" disabled>${svg('network')}<span class="ar-nav-label">MIMOSA2分析</span><span class="ar-chevron">${svg('chevron')}</span></button><span class="ar-side-foot">科研协作 · 结果共享</span></aside><main class="ar-main"><div class="ar-toolbar"><div class="ar-toolbar-left"><span class="ar-breadcrumb">项目概况</span><span class="ar-guide">${svg('document')}方法介绍和绘图指南${svg('chevron')}</span></div><div class="ar-toolbar-right"><div class="ar-statuses">${['queued','running','success','failed'].map(s=>`<button class="ar-status ${s}" data-ar-status="${s}" title="${statusLabels[s]}分析记录" aria-controls="arRecordPanel">${svg(s)}<b>0</b></button>`).join('')}</div><button class="ar-button" data-ar-new ${context.canSubmit?'':'disabled'}>${svg('plus')}新建分析</button><button class="ar-button primary" data-ar-report>生成报告</button></div></div><section class="ar-content" id="arContent"></section><aside class="ar-record-panel" id="arRecordPanel" aria-label="分析记录"><div class="ar-panel-heading"><div class="ar-panel-title"><span id="arRecordTitle">分析记录（成功）</span><span class="ar-panel-count" id="arStatusCount">20</span></div><button class="ar-icon-button" data-ar-panel-close aria-label="关闭分析记录">${svg('close')}</button></div><div class="ar-panel-tools"><label class="ar-search">${svg('search')}<input id="arRecordSearch" type="search" placeholder="模糊搜索分析名称、提交人或用户名" aria-label="搜索分析记录"></label><div class="ar-record-scopes" role="group" aria-label="记录范围" ${ownRecordsOnly()?'hidden':''}><button type="button" class="ar-record-scope active" data-ar-scope="all" aria-pressed="true">全部记录 <b id="arAllCount">0</b></button><button type="button" class="ar-record-scope" data-ar-scope="mine" aria-pressed="false">我提交的 <b id="arMineCount">0</b></button></div><div class="ar-record-own-scope" ${ownRecordsOnly()?'':'hidden'}>${svg('info')}仅展示我提交的记录${recordAccountLabel()?` · 归属：${recordAccountLabel()}`:''}</div></div><div class="ar-panel-list" id="arRecordList"></div></aside></main></div><dialog class="ar-dialog" id="arDialog" aria-label="分析记录操作"></dialog><div class="ar-toast" id="arToast" role="status" aria-live="polite" hidden></div></div>`;
     renderSection();renderRecords();
   }
   function unmount() { if(!root)return;const dialog=root.querySelector('#arDialog');if(dialog?.open)dialog.close();root.hidden=true;document.body.classList.remove('analysis-result-mode');context=null;clearTimeout(toastTimer); }
