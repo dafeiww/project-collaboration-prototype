@@ -1314,7 +1314,6 @@ const storageKey = 'personalbio-project-collaboration-preview-v6-collab-records'
 let memberPickerExamplesSeeded=false;
 let managerMemberIds=null,groupProjectExamplesSeeded=false,groupInvitationExamplesSeeded=false,groupMemberExamplesSeeded=false,managerProjectOwnershipSeeded=false;
 let projects, groups, collabRecords = [], deletedGroupIds = [], managerInvitationsSeeded = false, managerOwnedGroupsSeeded = false;
-let freshPrototype=false;
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (!saved || !Array.isArray(saved.projects) || !Array.isArray(saved.groups)) throw new Error('无本地记录');
@@ -1333,7 +1332,6 @@ try {
   if (Array.isArray(saved.platformAccounts)) platformAccounts = saved.platformAccounts;
   if (Array.isArray(saved.demoMemberInstances)) demoMemberInstances = saved.demoMemberInstances;
 } catch {
-  freshPrototype=true;
   projects=structuredClone(initialProjects);groups=structuredClone(initialGroups);
   // 仅首次打开提供示例协作，已有浏览器数据不新增授权、不重置。
   const analysisExample=projects.find(p=>p.id==='analysis');
@@ -1341,11 +1339,6 @@ try {
 }
 const pendingExampleIds=new Set(pendingCollaborationExamples.map(p=>p.id));
 projects=[...pendingCollaborationExamples.map(example=>projects.find(p=>p.id===example.id)||structuredClone(example)),...projects.filter(p=>!pendingExampleIds.has(p.id))];
-// 仅在新演示数据中提供已取消授权的示例；协作授权独立于技术管理的项目入口。
-if(freshPrototype){
-  const revokedSupportExample=projects.find(p=>p.id==='pending-collab-01');
-  revokedSupportExample.technicalSupportRevocations={'support-1':{revokedAt:'2026-12-09T08:30:00+08:00',revokedBy:'owner-1'}};
-}
 const accountCatalog=new Map();
 for(const u of [...demoPlatformAccounts,...platformAccounts,...directory]){
   if(isDemoMemberInstance(u))continue;
@@ -1434,6 +1427,9 @@ seedGroupInvitationExamples();
 seedGroupMemberExamples();
 seedGroupProjectExamples();
 normalizeManagerProjectExamples();
+// 无取消记录时使用独立示例，不修改或保存任何项目的实际授权。
+const supportRevocationDemo={id:'demo-support-revoked',ticket:'DEMO-TICKET',contract:'DEMO-CONTRACT',code:'DEMO-SUPPORT-01',name:'授权状态演示项目（示例）',category:'定量蛋白组云分析',type:'云分析',status:'完成',members:[],files:[]};
+projects.push(supportRevocationDemo);
 for(const g of groups)g.name=g.name.replaceAll('空'+'间','课题组');
 for(const r of collabRecords)if(r.groupName)r.groupName=r.groupName.replaceAll('空'+'间','课题组');
 let projectMenuOpen=true;
@@ -1448,7 +1444,7 @@ let filePath=[],selectedFileIds=[];
 let openProjectSearch=null;
 let supportListPage=1,supportPageSize=10;
 const main = document.getElementById('main'), modalRoot = document.getElementById('modalRoot'), confirmRoot = document.getElementById('confirmRoot');
-function saveAll() { try { localStorage.setItem(storageKey, JSON.stringify({ projects, groups, collabRecords, directory, managerMemberIds, platformAccounts, demoMemberInstances, deletedGroupIds, managerInvitationsSeeded, managerOwnedGroupsSeeded, groupProjectExamplesSeeded,groupInvitationExamplesSeeded,groupMemberExamplesSeeded,managerProjectOwnershipSeeded,memberPickerExamplesSeeded })); } catch { notify('浏览器未允许保存，当前操作将在本次浏览期间生效'); } }
+function saveAll() { try { localStorage.setItem(storageKey, JSON.stringify({ projects:projects.filter(p=>p!==supportRevocationDemo), groups, collabRecords, directory, managerMemberIds, platformAccounts, demoMemberInstances, deletedGroupIds, managerInvitationsSeeded, managerOwnedGroupsSeeded, groupProjectExamplesSeeded,groupInvitationExamplesSeeded,groupMemberExamplesSeeded,managerProjectOwnershipSeeded,memberPickerExamplesSeeded })); } catch { notify('浏览器未允许保存，当前操作将在本次浏览期间生效'); } }
 function project() { return projects.find(p => p.id === activeProjectId) || projects[0]; }
 function group(id) { return groups.find(g => g.id === id); }
 function person(id) { return projectSupportPeople.find(d=>d.id===id) || directory.find(d => d.id === id) || demoMemberInstances.find(d=>d.id===id) || platformAccounts.find(d=>d.id===id) || { name: '未知成员', phone: '', account: '' }; }
@@ -1572,8 +1568,12 @@ function sharedProjects() { return projects.filter(p=>!(p.exitedUserIds||[]).inc
 
 function supportProjects() {
   const uid=currentUserId();
-  return projects.filter(p=>!(p.exitedUserIds||[]).includes(uid)&&p.supportWorkspaceAccountIds?.includes(uid));
+  const list=projects.filter(p=>!(p.exitedUserIds||[]).includes(uid)&&p.supportWorkspaceAccountIds?.includes(uid));
+  if(person(uid).supportType!=='technical')return list;
+  const revoked=list.find(p=>p.technicalSupportRevocations?.[uid]&&!hasSupportAssignment(p,uid));
+  return revoked?[revoked,...list.filter(p=>p!==revoked)]:[supportRevocationDemo,...list];
 }
+function hasSupportAssignment(p,uid) { return assignedProjectSupportPeople(p).some(user=>user.id===uid); }
 function visibleProjects() { if(isProjectSupportViewer())return supportProjects();const shared=new Set(sharedProjects().map(p=>p.id));return projects.filter(p=>projectAccessRole(p)||shared.has(p.id)); }
 function canManage() { return !isProjectSupportViewer()&&(page==='detail'?canManageProject(project()):true); }
 
@@ -1759,7 +1759,7 @@ function renderSupportProjects() {
   supportListPage=Math.max(1,Math.min(pageCount,supportListPage));
   const start=(supportListPage-1)*supportPageSize,list=matched.slice(start,start+supportPageSize);
   const row=p=>{
-    const active=assignedProjectSupportPeople(p).some(user=>user.id===uid);
+    const active=hasSupportAssignment(p,uid);
     return `<tr data-support-project-row="${safe(p.id)}" data-support-status="${active?'authorized':'revoked'}">
     <td><div class="support-ticket"><span class="support-reference-link">${safe(p.ticket)}</span><button class="copy-ticket" type="button" data-copy-ticket="${safe(p.id)}" aria-label="复制开题单号 ${safe(p.ticket)}" title="复制开题单号">${icon('copy')}</button></div></td>
     <td><span class="support-reference-link">${safe(p.contract)}</span></td>
