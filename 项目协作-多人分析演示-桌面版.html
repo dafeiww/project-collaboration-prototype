@@ -1481,7 +1481,7 @@ let detailOrigin = { page: 'spaces', listTab: 'mine' };
 let filePath=[],selectedFileIds=[];
 let openProjectSearch=null;
 let supportListPage=1,supportPageSize=10,supportAuthFilter='all';
-const supportAuthFilterOptions={all:'全部',authorized:'已授权',revoked:'已取消授权'};
+const supportAuthFilterOptions={all:'全部',authorized:'已授权',revoked:'取消授权'};
 const main = document.getElementById('main'), modalRoot = document.getElementById('modalRoot'), confirmRoot = document.getElementById('confirmRoot');
 function saveAll() { try { localStorage.setItem(storageKey, JSON.stringify({ projects:projects.filter(p=>p!==supportRevocationDemo), groups, collabRecords, directory, managerMemberIds, platformAccounts, demoMemberInstances, deletedGroupIds, managerInvitationsSeeded, managerOwnedGroupsSeeded, groupProjectExamplesSeeded,groupInvitationExamplesSeeded,groupMemberExamplesSeeded,managerProjectOwnershipSeeded,memberPickerExamplesSeeded })); } catch { notify('浏览器未允许保存，当前操作将在本次浏览期间生效'); } }
 function project() { return projects.find(p => p.id === activeProjectId) || projects[0]; }
@@ -1784,7 +1784,7 @@ function filteredProjects() {
 
 function supportProjectOwner(p) { return person(p.members.find(m=>m.role==='owner')?.id||p.ownerUserId||'owner-1'); }
 function technicalSupportStatusTag(active) {
-  return `<span class="technical-auth-badge${active?'':' is-revoked'}">${active?'已授权':'已取消授权'}</span>`;
+  return `<span class="technical-auth-badge${active?'':' is-revoked'}">${active?'已授权':'取消授权'}</span>`;
 }
 function supportAuthorizationHeading() {
   const filterId='supportAuthFilter',open=openProjectSearch===filterId,active=supportAuthFilter!=='all';
