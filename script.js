@@ -663,7 +663,7 @@ function technicalSupportStatusTag(active) {
   return `<span class="technical-auth-badge${active?'':' is-revoked'}">${active?'已授权':'已取消授权'}</span>`;
 }
 function supportAuthorizationHeading() {
-  return `<span class="support-auth-heading"><span>授权状态</span><button type="button" class="support-auth-help" data-support-auth-help aria-label="查看授权状态说明" aria-expanded="false" aria-controls="supportAuthHelp" aria-describedby="supportAuthHelp">?</button><span class="support-auth-tooltip" id="supportAuthHelp" role="tooltip"><span><strong>已授权：</strong>技术支持参与协作，数据归入客户账户。</span><span><strong>取消授权：</strong>技术支持可继续操作，后续数据归入技术支持账户。</span></span></span>`;
+  return `<span class="support-auth-heading"><span>授权状态</span><button type="button" class="support-auth-help" data-support-auth-help aria-label="查看授权状态说明" aria-expanded="false" aria-controls="supportAuthHelp" aria-describedby="supportAuthHelp">?</button><span class="support-auth-tooltip" id="supportAuthHelp" role="tooltip"><span><strong>已授权：</strong>技术支持参与客户项目协作，数据归入客户账户。</span><span><strong>取消授权：</strong>技术支持可正常查看和分析，数据归入技术支持账户。</span></span></span>`;
 }
 function renderSupportProjects() {
   const uid=currentUserId(),all=supportProjects();
